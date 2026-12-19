@@ -1,0 +1,5 @@
+# Copy to .dev.vars for `npm run dev` with real data. Never commit .dev.vars.
+DASH_TOKEN=change-me
+CALENDAR_URLS={"family":"https://calendar.google.com/calendar/ical/.../basic.ics"}
+HOME_ADDRESS=123 Example St, Northbrook, IL 60062
+GOOGLE_MAPS_KEY=

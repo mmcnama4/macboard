@@ -1,0 +1,9 @@
+{
+  "_note": "Northbrook School District 27 no-school days, 2026-27. Collected from published copies of the district calendar; verify against nb27.org and replace if the district publishes a calendar feed.",
+  "days": [
+    { "start": "2026-12-21", "end": "2027-01-01", "title": "Winter break" },
+    { "start": "2027-03-01", "end": "2027-03-01", "title": "No school (Teachers' Institute)" },
+    { "start": "2027-03-22", "end": "2027-03-26", "title": "Spring break" },
+    { "start": "2027-06-07", "end": "2027-06-07", "title": "Last day of school" }
+  ]
+}

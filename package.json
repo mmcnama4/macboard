@@ -1,0 +1,23 @@
+{
+  "name": "macboard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Family wall dashboard for dash.mcnamaras.net",
+  "scripts": {
+    "dev": "wrangler dev",
+    "demo": "wrangler dev --var DEMO:1",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "ical.js": "^2.2.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20251201.0",
+    "typescript": "^5.6.0",
+    "vitest": "^3.2.0",
+    "wrangler": "^4.50.0"
+  }
+}

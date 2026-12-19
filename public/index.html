@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>macboard</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div id="stage">
+  <section class="row1">
+    <div class="clock">
+      <div class="wd" id="weekday"></div>
+      <div class="t"><span class="hm" id="time"></span><span class="ap" id="ampm"></span></div>
+      <div class="dt" id="date"></div>
+      <div><span class="pill" id="pill" hidden></span></div>
+    </div>
+    <div class="card world" id="world"><div class="label" style="margin-bottom:4px">World clock</div></div>
+  </section>
+
+  <section class="card weather" id="weather"></section>
+
+  <section class="card cal">
+    <div class="bdays" id="bdays"></div>
+    <div class="cal-main">
+      <div class="agenda" id="agenda"></div>
+      <div class="week" id="week"></div>
+    </div>
+    <div class="key" id="key"></div>
+  </section>
+
+  <section class="row4">
+    <div class="photo" id="photo">Family photo album</div>
+    <div class="right">
+      <div class="card traffic" id="traffic"></div>
+      <div class="card markets" id="markets"></div>
+    </div>
+  </section>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

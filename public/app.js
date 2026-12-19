@@ -1,0 +1,313 @@
+/* macboard client: renders /api/dashboard onto a 1080x1920 stage. No build step. */
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  let data = null;
+  let version = null;
+  let bannerIdx = 0;
+  let photoOrder = [];
+  let photoIdx = 0;
+
+  // ---------- scaling ----------
+  function fit() {
+    const s = Math.min(window.innerWidth / 1080, window.innerHeight / 1920);
+    const stage = $('stage');
+    stage.style.transform = `scale(${s})`;
+    stage.style.left = `${(window.innerWidth - 1080 * s) / 2}px`;
+  }
+  window.addEventListener('resize', fit);
+
+  // ---------- time helpers ----------
+  const tz = () => data?.settings.timezone || 'America/Chicago';
+  const fmt = (d, opts, zone = tz()) => new Intl.DateTimeFormat('en-US', { timeZone: zone, ...opts }).format(d);
+  const localDate = (d, zone = tz()) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  const addDays = (date, n) => new Date(Date.parse(date + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  const dayDiff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+  const wall = (d, zone) => new Date(d.toLocaleString('en-US', { timeZone: zone }));
+  const minutesOf = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
+  const to12 = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+
+  // ---------- icons ----------
+  const SUN = (n) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="var(--sun)" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="var(--sun-fill)"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>`;
+  const CLOUD = (n) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="var(--cloud)" stroke="var(--icon)" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 11.1 3.5 3.5 0 0 0 7 18z"/></svg>`;
+  const PARTLY = (n) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="var(--sun-fill)" stroke="var(--sun)"/><path d="M8 2.5v1M2.5 8h1M4.1 4.1l.7.7M11.9 4.1l-.7.7" stroke="var(--sun)"/><path d="M9 20h9a3.5 3.5 0 0 0 .4-6.97A5 5 0 0 0 9 13.6 3.2 3.2 0 0 0 9 20z" fill="var(--cloud)" stroke="var(--icon)"/></svg>`;
+  const SNOW = (n) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 15h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 8.1 3.5 3.5 0 0 0 7 15z" fill="var(--cloud)" stroke="var(--icon)"/><path d="M8 18.5v.01M12 19.5v.01M16 18.5v.01M10 21.5v.01M14 21.5v.01" stroke="var(--snow)" stroke-width="2.4"/></svg>`;
+  const RAIN = (n) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 15h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 8.1 3.5 3.5 0 0 0 7 15z" fill="var(--cloud)" stroke="var(--icon)"/><path d="M9 17.5l-1 3M13 17.5l-1 3M17 17.5l-1 3" stroke="var(--snow)"/></svg>`;
+  const MOON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--moon)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>';
+  const SUN_SM = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--sun)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  const CAKE = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--bday-fg)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21h16M5 21v-7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7M5 16c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 5 0M12 12V8M12 5.5c.8-.8.8-1.7 0-2.5-.8.8-.8 1.7 0 2.5z"/></svg>';
+  const CAL_ICONS = {
+    drop: (n, label) => `<svg class="ic" width="${n}" height="${n}" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="${esc(label)}"><path d="M12 2.5s-6.5 7-6.5 11.5a6.5 6.5 0 0 0 13 0C18.5 9.5 12 2.5 12 2.5z"/></svg>`,
+    sock: (n, label) => `<svg class="ic" width="${n}" height="${n}" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="${esc(label)}"><path d="M8 2h7.5v8.6l3.6 3.4a3.7 3.7 0 0 1-5.1 5.4l-5.4-5.1A3.3 3.3 0 0 1 8 11.9V2z"/><rect x="8" y="5.2" width="7.5" height="1.6" fill="var(--p-bg, var(--card))"/></svg>`
+  };
+  function wxIcon(code, n) {
+    if (code === 0 || code === 1) return SUN(n);
+    if (code === 2) return PARTLY(n);
+    if ([71, 73, 75, 77, 85, 86].includes(code)) return SNOW(n);
+    if ((code >= 51 && code <= 82) || code >= 95) return RAIN(n);
+    return CLOUD(n);
+  }
+  function wxText(code) {
+    if (code === 0) return 'Clear';
+    if (code === 1) return 'Mostly clear';
+    if (code === 2) return 'Partly cloudy';
+    if (code === 3) return 'Cloudy';
+    if (code === 45 || code === 48) return 'Fog';
+    if (code >= 51 && code <= 57) return 'Drizzle';
+    if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return 'Rain';
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'Snow';
+    if (code >= 95) return 'Storms';
+    return '';
+  }
+
+  // ---------- people ----------
+  function personMap() {
+    const m = {};
+    for (const p of data.settings.people) m[p.id] = p;
+    m.__bday = { id: '__bday', name: 'Birthday', initials: 'B', color: 'bday' };
+    m.__holiday = { id: '__holiday', name: 'Holiday', initials: 'H', color: 'gray' };
+    return m;
+  }
+  function calCfg(id) { return data.settings.calendars.find((c) => c.id === id) || {}; }
+  function eventPeople(e) {
+    const role = calCfg(e.calendar).role;
+    if (role === 'birthdays') return ['__bday'];
+    if (role === 'holidays') return ['__holiday'];
+    return e.people.length ? e.people : ['family'];
+  }
+  function colorClass(e, P) { const p = P[eventPeople(e)[0]]; return 'c-' + (p ? p.color : 'gray'); }
+  function iconHtml(e, n) {
+    const c = calCfg(e.calendar);
+    return e.icon && CAL_ICONS[e.icon] ? CAL_ICONS[e.icon](n, c.label || e.icon) : '';
+  }
+  function timeParts(e) {
+    if (e.allDay || !e.start) return null;
+    const d = new Date(e.start);
+    const [t, ap] = fmt(d, { hour: 'numeric', minute: '2-digit', hour12: true }).split(' ');
+    return { t, ap };
+  }
+
+  // ---------- night mode ----------
+  function applyTheme() {
+    const now = wall(new Date(), tz());
+    const mins = now.getHours() * 60 + now.getMinutes();
+    const sunrise = minutesOf(data?.weather?.today.sunrise || '07:00');
+    const sunset = minutesOf(data?.weather?.today.sunset || '17:00');
+    const start = data?.settings.schedule.nightStart === '8pm' ? 20 * 60 : sunset;
+    const forced = new URLSearchParams(location.search).get('theme');
+    const dark = forced ? forced === 'dark' : (mins >= start || mins < sunrise);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  }
+
+  // ---------- clock + world ----------
+  function renderClock() {
+    const now = new Date();
+    const [t, ap] = fmt(now, { hour: 'numeric', minute: '2-digit', hour12: true }).split(' ');
+    $('weekday').textContent = fmt(now, { weekday: 'long' });
+    $('time').textContent = t;
+    $('ampm').textContent = ap;
+    $('date').textContent = fmt(now, { month: 'long', day: 'numeric', year: 'numeric' });
+    if (!data) return;
+    const home = wall(now, tz());
+    const rows = data.settings.worldClock.map((z) => {
+      const [zt, zap] = fmt(now, { hour: 'numeric', minute: '2-digit', hour12: true }, z.tz).split(' ');
+      const h = wall(now, z.tz).getHours();
+      const off = Math.round((wall(now, z.tz) - home) / 3600000);
+      const night = h < 6 || h >= 19;
+      return `<div class="zone"><span class="dot" style="background:var(${night ? '--zone-night' : '--zone-day'})">${night ? MOON : SUN_SM}</span>
+        <div><div class="city">${esc(z.city)}</div><div class="meta">${fmt(now, { weekday: 'short' }, z.tz)} · ${off >= 0 ? '+' : '-'}${Math.abs(off)}h</div></div>
+        <div class="zt">${zt}<small>${zap}</small></div></div>`;
+    }).join('');
+    $('world').innerHTML = `<div class="label" style="margin-bottom:4px">World clock</div>${rows}`;
+  }
+
+  // ---------- banner ----------
+  function renderBanner() {
+    const pill = $('pill');
+    const list = data?.announcements || [];
+    if (!list.length) { pill.hidden = true; return; }
+    const a = list[bannerIdx % list.length];
+    pill.hidden = false;
+    pill.textContent = a.text;
+    pill.classList.toggle('alert', a.kind === 'weather');
+  }
+
+  // ---------- weather ----------
+  function renderWeather() {
+    const w = data.weather;
+    if (!w) { $('weather').innerHTML = '<div class="empty">Weather unavailable</div>'; return; }
+    const lo = Math.min(...w.days.map((d) => d.lo)), hi = Math.max(...w.days.map((d) => d.hi)), H = 58;
+    const days = w.days.map((d) => {
+      const top = Math.round((hi - d.hi) / Math.max(1, hi - lo) * H);
+      const bot = Math.round((hi - d.lo) / Math.max(1, hi - lo) * H);
+      const name = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }).format(new Date(d.date + 'T00:00:00Z'));
+      return `<div class="wx-day"><div class="d">${name}</div>${wxIcon(d.code, 32)}<div class="hi">${d.hi}°</div>
+        <div class="bar"><i style="top:${top}px;height:${Math.max(8, bot - top)}px"></i></div>
+        <div class="lo">${d.lo}°</div><div class="p">${d.pop >= 30 ? d.pop + '%' : ''}</div></div>`;
+    }).join('');
+    const n = w.now, t = w.today;
+    const cell = (k, v) => `<div><div class="k">${k}</div><div class="v">${v}</div></div>`;
+    $('weather').innerHTML = `
+      <div class="wx-now">
+        <div class="wx-top">${wxIcon(n.code, 62)}<span class="wx-temp">${n.temp}°</span>
+          <div class="wx-cond"><b>${wxText(n.code)}</b><span>Feels like ${n.feels}°</span><span>H ${t.hi}° · L ${t.lo}°</span></div></div>
+        <div class="wx-grid">${cell('Wind', `${n.windDir} ${n.windMph} mph`)}${cell('Humidity', n.humidity + '%')}${cell('Precip', t.pop + '%')}
+          ${cell('UV', t.uv)}${cell('Sunrise', to12(t.sunrise))}${cell('Sunset', to12(t.sunset))}</div>
+      </div>
+      <div class="vr"></div>
+      <div class="wx-week"><div class="label">Next 7 days</div><div class="wx-days">${days}</div></div>`;
+  }
+
+  // ---------- calendar ----------
+  function renderCalendar() {
+    const P = personMap();
+    const today = localDate(new Date());
+    const tomorrow = addDays(today, 1);
+    const isBday = (e) => calCfg(e.calendar).role === 'birthdays';
+    const covers = (e, d) => e.date <= d && e.endDate >= d;
+
+    // Birthdays strip
+    const b = (data.birthdays || []).slice(0, 3).map((x) => {
+      const dd = dayDiff(today, x.date);
+      const dname = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(x.date + 'T00:00:00Z'));
+      const when = dd === 0 ? 'Today!' : dd === 1 ? 'Tomorrow · ' + dname.split(', ')[1] : dname.replace(',', ' ·');
+      return `<div class="bday"><b>${esc(x.name)}</b><span>${esc(when)}</span></div>`;
+    }).join('');
+    $('bdays').innerHTML = `${CAKE}<span class="h">Birthdays</span>${b || '<div class="bday"><span>None in the next few weeks</span></div>'}`;
+
+    // Today agenda
+    const todays = data.events.filter((e) => covers(e, today) && !isBday(e));
+    const MAX = 7;
+    const evHtml = todays.slice(0, MAX).map((e) => {
+      const tp = timeParts(e);
+      const avs = eventPeople(e).filter((p) => P[p] && !p.startsWith('__')).map((p) =>
+        `<span class="av c-${P[p].color}">${esc(P[p].initials)}</span>`).join('');
+      return `<div class="ev ${colorClass(e, P)}">
+        <div class="tm">${tp ? `<b>${tp.t}</b><span>${tp.ap}</span>` : '<span class="ad">All day</span>'}</div>
+        <div class="stripe"></div>
+        <div class="ti">${iconHtml(e, 19)}<span>${esc(e.title)}</span></div>
+        <div class="avs">${avs}</div></div>`;
+    }).join('');
+    const tmr = data.events.filter((e) => e.date === tomorrow && !isBday(e)).slice(0, 3).map((e) => {
+      const tp = timeParts(e);
+      return `<div class="tmr ${colorClass(e, P)}"><span class="d"></span><span class="w">${tp ? tp.t + ' ' + tp.ap : 'All day'}</span><span>${esc(e.title)}</span></div>`;
+    }).join('');
+    $('agenda').innerHTML = `
+      <div class="head"><b>Today</b><span>${todays.length ? todays.length + (todays.length === 1 ? ' event' : ' events') : 'Nothing scheduled'}</span></div>
+      ${evHtml}${todays.length > MAX ? `<div class="more">+${todays.length - MAX} more</div>` : ''}
+      ${tmr ? `<div class="tmr-h">Tomorrow</div>${tmr}` : ''}`;
+
+    // Week
+    const dow = new Date(today + 'T00:00:00Z').getUTCDay();
+    const sunday = addDays(today, -dow);
+    let week = '';
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(sunday, i);
+      const items = data.events.filter((e) => covers(e, d)).map((e) => {
+        const tp = timeParts(e);
+        return `<div class="wi ${colorClass(e, P)}"><div class="wt">${tp ? tp.t : 'All day'}${iconHtml(e, 13)}</div><div class="wn">${esc(e.title)}</div></div>`;
+      }).join('');
+      const name = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
+      week += `<div class="wcol ${d === today ? 'today' : ''}"><div class="wh"><span>${name}</span><b>${Number(d.slice(8))}</b></div>${items}</div>`;
+    }
+    $('week').innerHTML = week;
+
+    // Key
+    const people = data.settings.people.map((p) => `<span class="c-${p.color}"><i></i>${esc(p.name)}</span>`).join('');
+    const icons = data.settings.calendars.filter((c) => c.icon && CAL_ICONS[c.icon])
+      .map((c) => `<span style="color:var(--sub)">${CAL_ICONS[c.icon](14, c.label)}${esc(c.label || c.id)}</span>`).join('');
+    $('key').innerHTML = `${people}<span class="c-bday"><i></i>Birthday</span>${icons ? '<span class="sep"></span>' + icons : ''}`;
+  }
+
+  // ---------- traffic ----------
+  const tripColor = (r) => (r < 1.15 ? 'green' : r < 1.4 ? 'amber' : 'red');
+  function renderTraffic() {
+    const trips = data.trips || [];
+    const a = trips[0], b = trips[1];
+    const lineA = a ? `var(--line-${tripColor(a.ratio)})` : 'var(--line-green)';
+    const lineB = b ? `var(--line-${tripColor(b.ratio)})` : 'var(--line-green)';
+    const worst = trips.slice().sort((x, y) => y.ratio - x.ratio)[0];
+    const status = worst && worst.ratio >= 1.4 ? `<b style="color:var(--red)">Heavy toward ${esc(worst.label)}</b>`
+      : worst && worst.ratio >= 1.15 ? `<b style="color:var(--amber)">Some delays</b>` : trips.length ? `<b style="color:var(--green)">Roads clear</b>` : '';
+    const label = (x, y, t, fill = 'var(--map-label)', size = 9, weight = 400) =>
+      `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}" font-family="Plus Jakarta Sans, sans-serif">${t}</text>`;
+    const map = `<svg class="map" viewBox="0 0 240 210" role="img" aria-label="Traffic near home">
+      <rect x="200" y="0" width="40" height="210" fill="var(--map-lake)"/>
+      <path d="M0 44H200M0 104H200M0 164H200" stroke="var(--map-road)" stroke-width="5"/>
+      <path d="M196 0C192 80 190 140 185 210" stroke="var(--map-road)" stroke-width="5" fill="none"/>
+      <path d="M78 0C75 70 72 140 66 210" stroke="${lineB}" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <path d="M142 0C145 45 148 85 152 118" stroke="var(--line-green)" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <path d="M152 118C156 150 160 180 165 210" stroke="${lineA}" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <circle cx="18" cy="22" r="6" fill="var(--sub)" stroke="var(--map-bg)" stroke-width="2"/>
+      ${label(27, 26, 'Parents', 'var(--map-label)', 10, 700)}
+      <circle cx="110" cy="76" r="9" fill="var(--pin)" stroke="var(--map-bg)" stroke-width="3"/>
+      ${label(100, 98, 'Home', 'var(--text)', 11, 700)}
+      ${label(4, 60, 'Lake Cook')}${label(4, 120, 'Dundee')}${label(4, 180, 'Willow')}
+      ${label(84, 202, 'I-294')}${label(168, 150, 'I-94')}${label(204, 80, 'Lake', 'var(--lake-label)')}
+    </svg>`;
+    const tiles = trips.length
+      ? trips.slice(0, 4).map((t) => `<div class="trip"><span>${esc(t.label)}</span><b style="color:var(--${tripColor(t.ratio)})">${t.minutes}<small>min</small></b></div>`).join('')
+      : '<div class="empty">Drive times need a Google Maps key</div>';
+    $('traffic').innerHTML = `<div class="th"><span class="label">Traffic</span>${status}</div><div class="tb">${map}<div class="trips">${tiles}</div></div>`;
+  }
+
+  // ---------- markets ----------
+  function renderMarkets() {
+    const q = data.markets || [];
+    if (!q.length) { $('markets').innerHTML = '<div class="empty">Markets unavailable</div>'; return; }
+    const money = (m) => m.prefix + m.price.toLocaleString('en-US', { maximumFractionDigits: m.price >= 1000 ? 0 : 2 });
+    const pct = (m) => `<em class="${m.changePct >= 0 ? 'up' : 'down'}">${m.changePct >= 0 ? '+' : ''}${m.changePct.toFixed(1)}% · 30d</em>`;
+    // Both lines as % change from their first day, on one scale.
+    const norm = q.slice(0, 2).map((m) => m.series.map((v) => (v / m.series[0] - 1) * 100));
+    const all = norm.flat(); const mn = Math.min(...all, 0), mx = Math.max(...all, 0);
+    const pts = (s) => s.map((v, i) => `${(i / Math.max(1, s.length - 1) * 280).toFixed(1)},${(36 - (v - mn) / Math.max(0.01, mx - mn) * 32).toFixed(1)}`).join(' ');
+    const colors = ['var(--btc)', 'var(--sp)'];
+    const lines = norm.map((s, i) => `<polyline points="${pts(s)}" fill="none" stroke="${colors[i]}" stroke-width="2.5" stroke-linejoin="round"/>`).join('');
+    const block = (m, i, right) => `<div class="mq" style="${right ? 'text-align:right' : ''}"><span><span style="color:${colors[i]}">●</span> ${esc(m.label)}</span><b>${money(m)}</b>${pct(m)}</div>`;
+    $('markets').innerHTML = `${block(q[0], 0)}<svg viewBox="0 0 280 40" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${q[1] ? block(q[1], 1, true) : ''}`;
+  }
+
+  // ---------- photos ----------
+  function nextPhoto() {
+    const list = data?.photos || [];
+    const el = $('photo');
+    if (!list.length) { el.style.backgroundImage = ''; el.textContent = 'Add photos to the dash-photos bucket'; return; }
+    if (photoOrder.length !== list.length) {
+      photoOrder = list.slice().sort(() => Math.random() - 0.5);
+      photoIdx = 0;
+    }
+    const key = photoOrder[photoIdx++ % photoOrder.length];
+    const url = '/photo/' + encodeURIComponent(key);
+    const img = new Image();
+    img.onload = () => { el.textContent = ''; el.style.backgroundImage = `url("${url}")`; };
+    img.src = url;
+  }
+
+  // ---------- data loop ----------
+  async function load() {
+    try {
+      const res = await fetch('/api/dashboard', { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const next = await res.json();
+      if (version && next.version !== version && next.version !== 'dev') { location.reload(); return; }
+      version = next.version;
+      const first = !data;
+      data = next;
+      if (data.errors?.length) console.warn('macboard:', data.errors);
+      applyTheme(); renderClock(); renderBanner(); renderWeather(); renderCalendar(); renderTraffic(); renderMarkets();
+      if (first) { nextPhoto(); setInterval(nextPhoto, (data.settings.photos?.intervalMinutes || 10) * 60 * 1000); }
+    } catch (e) {
+      console.error('macboard load failed', e);
+    }
+  }
+
+  fit();
+  renderClock();
+  load();
+  setInterval(load, 5 * 60 * 1000);
+  setInterval(() => { renderClock(); if (data) { applyTheme(); } }, 15 * 1000);
+  setInterval(() => { bannerIdx++; renderBanner(); }, 8000);
+  setInterval(() => { if (data) renderCalendar(); }, 10 * 60 * 1000); // roll "today" over at midnight
+})();
