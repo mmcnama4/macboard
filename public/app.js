@@ -306,8 +306,9 @@
     if (!gmap || data.settings.trafficMap?.fit === false || pts.length < 2) return;
     const b = new google.maps.LatLngBounds();
     pts.forEach((p) => b.extend(p));
-    const pad = (data.settings.trafficMap?.lines || 'thin') === 'thin' ? 36 : 18;
-    gmap.fitBounds(b, pad);
+    const k = (data.settings.trafficMap?.lines || 'thin') === 'thin' ? 2 : 1;
+    // Little padding on the east side: past the easternmost place is usually just lake.
+    gmap.fitBounds(b, { top: 18 * k, bottom: 18 * k, left: 18 * k, right: 6 * k });
   }
 
   function themeMap() {
