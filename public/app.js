@@ -228,31 +228,31 @@
   // ---------- traffic ----------
   const tripColor = (r) => (r < 1.15 ? 'green' : r < 1.4 ? 'amber' : 'red');
 
-  // Day style is the one from the old DAKboard widget; night mirrors it in the dark palette.
+  // Custom map styles matched to the dashboard's day and night palettes. Clutter (POIs, transit, local labels) hidden.
   const st = (featureType, elementType, color, extra) => ({ ...(featureType && { featureType }), ...(elementType && { elementType }), stylers: [color ? { color } : extra] });
   const MAP_STYLES = {
     light: [
-      st(null, 'geometry', '#f5f5f5'), st(null, 'labels.icon', null, { visibility: 'off' }),
-      st(null, 'labels.text.fill', '#616161'), st(null, 'labels.text.stroke', '#f5f5f5'),
-      st('administrative.land_parcel', 'labels.text.fill', '#bdbdbd'),
-      st('poi', 'geometry', '#eeeeee'), st('poi', 'labels.text.fill', '#757575'),
-      st('poi.park', 'geometry', '#e5e5e5'), st('poi.park', 'labels.text.fill', '#9e9e9e'),
-      st('road', 'geometry', '#ffffff'), st('road.arterial', 'labels.text.fill', '#757575'),
-      st('road.highway', 'geometry', '#dadada'), st('road.highway', 'labels.text.fill', '#616161'),
-      st('road.local', 'labels.text.fill', '#9e9e9e'),
-      st('transit.line', 'geometry', '#e5e5e5'), st('transit.station', 'geometry', '#eeeeee'),
-      st('water', 'geometry', '#c9c9c9'), st('water', 'labels.text.fill', '#9e9e9e')
+      st(null, 'geometry', '#eef1f5'), st(null, 'labels.icon', null, { visibility: 'off' }),
+      st(null, 'labels.text.fill', '#6b7280'), st(null, 'labels.text.stroke', '#eef1f5'),
+      st('administrative.land_parcel', 'labels', null, { visibility: 'off' }),
+      st('poi', 'labels', null, { visibility: 'off' }), st('poi', 'geometry', '#e9edf2'),
+      st('poi.park', 'geometry', '#e3eae6'),
+      st('road', 'geometry', '#ffffff'), st('road.arterial', 'labels.text.fill', '#6b7280'),
+      st('road.highway', 'geometry', '#dfe3ea'), st('road.highway', 'labels.text.fill', '#4b5563'),
+      st('road.local', 'labels', null, { visibility: 'off' }),
+      st('transit', null, null, { visibility: 'off' }),
+      st('water', 'geometry', '#d6e4f5'), st('water', 'labels.text.fill', '#3b6ea5')
     ],
     dark: [
       st(null, 'geometry', '#10141c'), st(null, 'labels.icon', null, { visibility: 'off' }),
       st(null, 'labels.text.fill', '#8a92a2'), st(null, 'labels.text.stroke', '#10141c'),
-      st('administrative.land_parcel', 'labels.text.fill', '#4b5563'),
-      st('poi', 'geometry', '#141923'), st('poi', 'labels.text.fill', '#6b7280'),
-      st('poi.park', 'geometry', '#131a1f'), st('poi.park', 'labels.text.fill', '#4b5563'),
+      st('administrative.land_parcel', 'labels', null, { visibility: 'off' }),
+      st('poi', 'labels', null, { visibility: 'off' }), st('poi', 'geometry', '#141923'),
+      st('poi.park', 'geometry', '#131a1f'),
       st('road', 'geometry', '#1f2532'), st('road.arterial', 'labels.text.fill', '#6b7280'),
       st('road.highway', 'geometry', '#2a3242'), st('road.highway', 'labels.text.fill', '#8a92a2'),
-      st('road.local', 'labels.text.fill', '#4b5563'),
-      st('transit.line', 'geometry', '#1a1f2b'), st('transit.station', 'geometry', '#141923'),
+      st('road.local', 'labels', null, { visibility: 'off' }),
+      st('transit', null, null, { visibility: 'off' }),
       st('water', 'geometry', '#0e1c30'), st('water', 'labels.text.fill', '#6b8bb5')
     ]
   };

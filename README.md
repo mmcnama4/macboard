@@ -78,7 +78,7 @@ Google Cloud Console → create a project → enable **Routes API** → create a
 
 ### Traffic map
 
-The map uses the Maps JavaScript API with the traffic layer, styled like the old DAKboard widget (and a matching dark style at night). Center and zoom are `trafficMap` in `settings.json`. The browser key is sent to the page, so restrict it in Google Cloud to the `dash.mcnamaras.net/*` referrer. Without a key, a simple drawn map is shown instead.
+The map uses the Maps JavaScript API with the traffic layer, with custom day and night styles matched to the dashboard (points of interest, transit and small-street labels hidden). Center and zoom are `trafficMap` in `settings.json`. The browser key is sent to the page, so restrict it in Google Cloud to the `dash.mcnamaras.net/*` referrer. Without a key, a simple drawn map is shown instead.
 
 ### Photos
 
