@@ -22,7 +22,7 @@
   "vars": {
     "DEMO": "",
     "ACCESS_TEAM_DOMAIN": "weathered-wave-be37.cloudflareaccess.com",
-    "ACCESS_AUD": ""
+    "ACCESS_AUD": "4d364a3828147378f20c0514e401e9f81b0b64627dd0fec77d2fb4ff7c1a9b0d"
   },
   "observability": { "enabled": true }
 }
