@@ -3,25 +3,22 @@
 # Run on the Pi, as the normal user (not root), on a fresh Raspberry Pi OS (64-bit, with desktop).
 # Copy this file onto the memory card's boot partition after flashing (see pi/CHECKLIST.md), then over SSH:
 #
-#   bash /boot/firmware/setup.sh --key YOUR_DASH_TOKEN --rotate 90 --tailscale
+#   bash /boot/firmware/setup.sh --url https://dash.mcnamaras.net/b/SCREEN_ID/ --rotate 90 --tailscale
 #
 # Options:
-#   --url URL        Dashboard address (default https://dash.mcnamaras.net)
-#   --key TOKEN      The DASH_TOKEN secret, so the screen can open the private page
+#   --url URL        This screen's private link, from the admin page at dash.mcnamaras.net
 #   --rotate DEG     0, 90, 180 or 270. 90 or 270 for portrait (default 90)
 #   --tailscale      Also install Tailscale for remote access (you approve it in the browser)
 #   --lock           Last step only: make the memory card read-only to protect it from wear
 set -euo pipefail
 
-URL="https://dash.mcnamaras.net"
-KEY=""
+URL=""
 ROTATE="90"
 TAILSCALE=0
 LOCK=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --url) URL="$2"; shift 2 ;;
-    --key) KEY="$2"; shift 2 ;;
     --rotate) ROTATE="$2"; shift 2 ;;
     --tailscale) TAILSCALE=1; shift ;;
     --lock) LOCK=1; shift ;;
@@ -42,7 +39,8 @@ if [[ $LOCK -eq 1 ]]; then
   sleep 5; sudo reboot
 fi
 
-[[ -n "$KEY" ]] || { echo "Missing --key (the DASH_TOKEN)."; exit 1; }
+[[ "$URL" =~ ^https://.+/b/[A-Za-z0-9]+/?$ ]] || { echo "Missing or wrong --url. Copy the screen link from the admin page."; exit 1; }
+[[ "$URL" == */ ]] || URL="$URL/"
 case "$ROTATE" in 0) TRANSFORM=normal ;; 90|180|270) TRANSFORM="$ROTATE" ;; *) echo "--rotate must be 0, 90, 180 or 270"; exit 1 ;; esac
 
 echo "==> Installing packages"
@@ -59,7 +57,6 @@ sudo raspi-config nonint do_blanking 1 2>/dev/null || true   # disable blanking
 echo "==> Saving settings to /etc/macboard.conf"
 sudo tee /etc/macboard.conf >/dev/null <<EOF
 MACBOARD_URL="$URL"
-MACBOARD_KEY="$KEY"
 MACBOARD_TRANSFORM="$TRANSFORM"
 EOF
 sudo chmod 640 /etc/macboard.conf
@@ -74,13 +71,13 @@ sleep 3
 OUT="$(wlr-randr 2>/dev/null | awk '/^[A-Za-z]/{print $1; exit}')"
 [[ -n "$OUT" ]] && wlr-randr --output "$OUT" --transform "$MACBOARD_TRANSFORM" || true
 # Wait for the network so the first page load works.
-for _ in $(seq 1 60); do curl -fsS -o /dev/null "$MACBOARD_URL/health" && break; sleep 2; done
+for _ in $(seq 1 60); do curl -fsS -o /dev/null "${MACBOARD_URL}api/ping" && break; sleep 2; done
 CHROME="$(command -v chromium || command -v chromium-browser)"
 while true; do
   "$CHROME" --kiosk --noerrdialogs --disable-infobars --no-first-run --disable-session-crashed-bubble \
     --disable-features=Translate,TranslateUI --overscroll-history-navigation=0 --password-store=basic \
     --check-for-update-interval=31536000 --autoplay-policy=no-user-gesture-required \
-    --ozone-platform=wayland "$MACBOARD_URL/?k=$MACBOARD_KEY"
+    --ozone-platform=wayland "$MACBOARD_URL"
   sleep 5
 done
 EOF
@@ -94,11 +91,11 @@ grep -q macboard-kiosk "$AUTOSTART" || echo "/usr/local/bin/macboard-kiosk &" >>
 echo "==> Screen sleep schedule (asks the dashboard every 2 minutes)"
 sudo tee /usr/local/bin/macboard-screen >/dev/null <<'EOF'
 #!/usr/bin/env bash
-# Turns the display off or on to match the schedule set on dash.mcnamaras.net.
+# Turns the display off or on to match the schedule (and on/off buttons) in the admin page.
 source /etc/macboard.conf
 export XDG_RUNTIME_DIR="/run/user/$(id -u)"
 export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}"
-WANT="$(curl -fsS -m 10 -H "x-dash-key: $MACBOARD_KEY" "$MACBOARD_URL/api/screen" | jq -r '.on' 2>/dev/null || echo unknown)"
+WANT="$(curl -fsS -m 10 "${MACBOARD_URL}api/screen" | jq -r '.on' 2>/dev/null || echo unknown)"
 [[ "$WANT" == "true" || "$WANT" == "false" ]] || exit 0
 OUT="$(wlr-randr 2>/dev/null | awk '/^[A-Za-z]/{print $1; exit}')"
 [[ -n "$OUT" ]] || exit 0

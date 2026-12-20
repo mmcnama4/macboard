@@ -1,6 +1,9 @@
 # macboard
 
-The McNamara family wall dashboard, served at **dash.mcnamaras.net** and shown full screen on the kitchen wall display.
+The McNamara family wall dashboard.
+
+- **dash.mcnamaras.net** is the admin page (Google sign-in through Cloudflare Access, Matt and Mari): screens and their links, messages, schedule, on/off and refresh.
+- **dash.mcnamaras.net/b/&lt;screen id&gt;/** is each wall screen. The long random id is the key, so the screen needs no sign-in.
 
 - **Clock and world clock** (Paris, Los Angeles, Skopje, Hong Kong, Kuala Lumpur)
 - **Weather**: today in detail plus 7 days, from Open-Meteo (free, no key)
@@ -20,11 +23,12 @@ The McNamara family wall dashboard, served at **dash.mcnamaras.net** and shown f
 ## How it fits together
 
 ```
-Raspberry Pi in the wall display ── Chromium kiosk ──> dash.mcnamaras.net (Cloudflare Worker)
-        │                                                   ├── public/      the page (plain HTML/CSS/JS)
-        └── every 2 min: /api/screen (on or off?)           ├── /api/dashboard  one call with everything
-                                                            ├── /photo/*     photos from R2
-                                                            └── config/settings.json  people, calendars, places...
+Raspberry Pi ── Chromium kiosk ──> dash.mcnamaras.net/b/<id>/   (Cloudflare Worker)
+     │                                ├── api/dashboard  everything the screen shows
+     └── every 2 min: api/screen       ├── api/ping       reload on deploy or "Refresh now"
+                                      └── api/screen     on or off right now
+Phone/laptop ── Google sign-in ──> dash.mcnamaras.net  (admin page + /api/admin/*)
+config/settings.json holds people, calendars, places; KV holds screens and admin changes.
 ```
 
 Secrets (calendar addresses, home address, keys) are Cloudflare secrets, never in this repo.
@@ -42,7 +46,6 @@ npx wrangler r2 bucket create dash-photos
 npx wrangler kv namespace create DASH_KV     # paste the printed id into wrangler.jsonc
 
 # Secrets
-npx wrangler secret put DASH_TOKEN           # any long random string, e.g. from: openssl rand -hex 24
 npx wrangler secret put CALENDAR_URLS        # see below
 npx wrangler secret put HOME_ADDRESS         # street address, start point for drive times
 npx wrangler secret put GOOGLE_MAPS_KEY      # optional; Routes API key for drive times
@@ -51,7 +54,7 @@ npx wrangler secret put GOOGLE_MAPS_BROWSER_KEY  # optional; Maps JavaScript API
 npm run deploy
 ```
 
-Then open `https://dash.mcnamaras.net/?k=YOUR_DASH_TOKEN` once in any browser. It sets a cookie for a year.
+Admin sign-in: a Cloudflare Access application for `dash.mcnamaras.net` (Household policy), plus a Bypass application for `dash.mcnamaras.net/b`. Put the admin application's audience tag in `ACCESS_AUD` in `wrangler.jsonc`. The Worker checks the Access token itself, and `workers_dev` is off so there's no way around it.
 
 ### CALENDAR_URLS
 
@@ -96,17 +99,7 @@ Everything you'd normally tweak is in **`config/settings.json`**: people and col
 
 Kids' events on the shared family calendar are matched by title: `Jake - Lego club` shows in Jake's color as "Lego club", and anything with "kids" in it goes to both (see `personRules`).
 
-A one-off message for the screen (until the admin page exists):
-
-```bash
-npx wrangler kv key put message '{"text":"Grandma visiting Saturday","until":"2026-12-27"}' --binding DASH_KV --remote
-```
-
-Turn the screen on or off right now (clear with `kv key delete`):
-
-```bash
-npx wrangler kv key put screen:force off --binding DASH_KV --remote
-```
+One-off messages, the sleep schedule, night mode, message sources, screen on/off and refresh are all in the admin page.
 
 School days off for District 27 are in `data/school-nb27.json`. Update once a year from the district calendar.
 
@@ -117,7 +110,7 @@ See **[pi/CHECKLIST.md](pi/CHECKLIST.md)**: flash a new card, swap it into the D
 ## Development
 
 ```bash
-npm run demo        # local preview with sample data at http://localhost:8787
+npm run demo        # local preview with sample data: admin at http://localhost:8787, screen at /b/demo00000000000000000000/
 npm run dev         # local, with real data (needs a .dev.vars file with the secrets)
 npm test            # calendar parsing and message tests
 npm run typecheck
@@ -127,5 +120,5 @@ Add `?theme=dark` or `?theme=light` to the address to preview a theme.
 
 ## Next
 
-- Admin page at `/admin` (behind Cloudflare Access) for settings, messages and screen controls
+- Edit people, calendars and places from the admin page
 - District 27 calendar feed if the district publishes one

@@ -361,7 +361,7 @@
       photoIdx = 0;
     }
     const key = photoOrder[photoIdx++ % photoOrder.length];
-    const url = '/photo/' + encodeURIComponent(key);
+    const url = /^https?:/.test(key) ? key : 'photo/' + encodeURIComponent(key);
     const img = new Image();
     img.onload = () => { el.textContent = ''; el.style.backgroundImage = `url("${url}")`; };
     img.src = url;
@@ -370,7 +370,7 @@
   // ---------- data loop ----------
   async function load() {
     try {
-      const res = await fetch('/api/dashboard', { cache: 'no-store' });
+      const res = await fetch('api/dashboard', { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const next = await res.json();
       if (version && next.version !== version && next.version !== 'dev') { location.reload(); return; }
@@ -385,9 +385,22 @@
     }
   }
 
+  // Quick check every 30s: reload on a new deploy or when "Refresh" is pressed in the admin page.
+  let refreshMark = null;
+  async function ping() {
+    try {
+      const p = await fetch('api/ping', { cache: 'no-store' }).then((r) => r.json());
+      if (refreshMark !== null && p.refresh && p.refresh !== refreshMark) { location.reload(); return; }
+      if (version && p.version !== version && p.version !== 'dev') { location.reload(); return; }
+      refreshMark = p.refresh || '';
+    } catch { /* offline; try again later */ }
+  }
+
   fit();
   renderClock();
   load();
+  ping();
+  setInterval(ping, 30 * 1000);
   setInterval(load, 5 * 60 * 1000);
   setInterval(() => { renderClock(); if (data) { applyTheme(); } }, 15 * 1000);
   setInterval(() => { bannerIdx++; renderBanner(); }, 8000);

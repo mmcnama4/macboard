@@ -4,8 +4,10 @@ export interface Env {
   DASH_KV?: KVNamespace;
   /** "1" serves made-up sample data, for local preview. */
   DEMO?: string;
-  /** Long random string. The screen opens https://dash.mcnamaras.net/?k=<DASH_TOKEN> once. */
-  DASH_TOKEN?: string;
+  /** Cloudflare Access team domain, e.g. weathered-wave-be37.cloudflareaccess.com (admin sign-in). */
+  ACCESS_TEAM_DOMAIN?: string;
+  /** Audience tag of the macboard admin Access application. */
+  ACCESS_AUD?: string;
   /** JSON object mapping calendar id (from settings) to its secret iCal address. */
   CALENDAR_URLS?: string;
   /** Home street address, the starting point for drive times. */

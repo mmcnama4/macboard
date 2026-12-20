@@ -6,7 +6,7 @@ For the DAKboard Wall Display v2 Plus (older model, card behind a screw). About 
 - A new **high-endurance microSD card**, 32 GB (sold for dashcams and security cameras)
 - A microSD reader for your Mac
 - A Phillips #2 screwdriver
-- Your `DASH_TOKEN` (from the Cloudflare setup in the main README)
+- This screen's link: open dash.mcnamaras.net, sign in, and press **Copy link** on the screen (or **Add a screen**)
 
 Keep the DAKboard card. Putting it back returns the screen to DAKboard.
 
@@ -34,7 +34,7 @@ Keep the DAKboard card. Putting it back returns the screen to DAKboard.
 1. Open Terminal and connect: `ssh YOURUSER@macboard.local`
 2. Run:
    ```
-   bash /boot/firmware/setup.sh --key YOUR_DASH_TOKEN --rotate 90 --tailscale
+   bash /boot/firmware/setup.sh --url https://dash.mcnamaras.net/b/SCREEN_ID/ --rotate 90 --tailscale
    ```
    - Use `--rotate 270` if the picture comes out upside down.
    - The Tailscale step prints a link. Open it and approve the screen on your Tailscale account.
@@ -44,20 +44,21 @@ Keep the DAKboard card. Putting it back returns the screen to DAKboard.
 - [ ] Dashboard shows, in portrait, with no mouse pointer
 - [ ] Calendars, weather and markets have real data
 - [ ] After sunset the screen switches to night mode
-- [ ] At bedtime (10:30 PM by default) the screen turns off, and it turns back on at 6:00 AM
+- [ ] At bedtime (set in the admin page) the screen turns off, and it turns back on at wake time
+- [ ] The admin page shows the screen as Online, and **Refresh now** reloads it within 30 seconds
 
 ## 5. Protect the card (once everything looks right)
 ```
 ssh YOURUSER@macboard.local
 bash /boot/firmware/setup.sh --lock
 ```
-This makes the card read-only, so day-to-day use stops wearing it out. Settings still come from dash.mcnamaras.net, so changing things there keeps working.
+This makes the card read-only, so day-to-day use stops wearing it out. Everything you change in the admin page still reaches the screen.
 
 To change anything on the Pi itself later, unlock first:
 `sudo raspi-config nonint do_overlayfs 1 && sudo reboot`
 
 ## If something goes wrong
 - **Black screen after boot:** wait 2 minutes; the browser waits for the network first.
-- **"This dashboard is private":** the `--key` doesn't match `DASH_TOKEN`. Re-run setup with the right key.
+- **"Screen not found":** the link is wrong or the screen was deleted. Copy it again from the admin page and re-run setup.
 - **Picture sideways:** re-run setup with `--rotate 270` (or `0` for landscape).
 - **Can't reach `macboard.local`:** find its address in the eero app, then `ssh YOURUSER@THAT_ADDRESS`.

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>macboard admin</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #F1F2F5; color: #111827; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 18px 16px 48px; display: flex; flex-direction: column; gap: 12px; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 4px 4px 6px; }
+  header small { display: block; font-size: 12px; font-weight: 600; color: #6B7280; }
+  h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.5px; }
+  .who { font-size: 12px; font-weight: 600; color: #4B5563; text-align: right; }
+  .card { background: #fff; border: 1px solid #E5E7EB; border-radius: 20px; padding: 14px; }
+  .h { font-size: 13px; font-weight: 800; color: #6B7280; letter-spacing: 1px; text-transform: uppercase; margin: 0 0 10px; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .screen { border-top: 1px solid #F0F1F4; padding: 12px 0; display: flex; flex-direction: column; gap: 10px; }
+  .screen:first-of-type { border-top: 0; padding-top: 0; }
+  .name { font-size: 17px; font-weight: 800; flex: 1; }
+  .meta { font-size: 13px; color: #4B5563; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+  .link { font: 12px ui-monospace, Menlo, monospace; color: #374151; background: #F5F6F8; border-radius: 10px; padding: 8px 10px; word-break: break-all; }
+  button, .btn { height: 44px; padding: 0 14px; border: 1px solid #E5E7EB; background: #fff; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 700; color: #111827; cursor: pointer; }
+  button.primary { background: #1D4ED8; border-color: #1D4ED8; color: #fff; }
+  button.danger { color: #B91C1C; }
+  button.small { height: 36px; font-size: 13px; padding: 0 10px; }
+  .seg { display: inline-flex; background: #F1F2F5; border-radius: 12px; padding: 3px; }
+  .seg button { height: 34px; border: 0; background: transparent; border-radius: 9px; font-size: 13px; padding: 0 12px; }
+  .seg button[aria-pressed="true"] { background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  input[type=text], input[type=time], input[type=date] { height: 44px; border: 1px solid #D1D5DB; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; background: #F9FAFB; color: #111827; width: 100%; }
+  label.k { font-size: 12px; font-weight: 700; color: #6B7280; display: block; margin-bottom: 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .toggle { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #F0F1F4; }
+  .toggle:first-of-type { border-top: 0; }
+  .toggle div { flex: 1; } .toggle b { display: block; font-size: 15px; } .toggle span { font-size: 12px; color: #6B7280; }
+  .sw { width: 48px; height: 28px; border: 0; border-radius: 999px; background: #D1D5DB; padding: 3px; display: flex; justify-content: flex-start; }
+  .sw[aria-pressed="true"] { background: #16A34A; justify-content: flex-end; }
+  .sw i { width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .note { font-size: 13px; color: #4B5563; line-height: 1.45; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #F1F2F5; }
+  #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #111827; color: #fff; font-size: 14px; font-weight: 600; padding: 10px 16px; border-radius: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><small>dash.mcnamaras.net</small><h1>macboard</h1></div>
+    <div class="who" id="who"></div>
+  </header>
+
+  <section class="card">
+    <p class="h">Screens</p>
+    <div id="screens"><div class="note">Loading…</div></div>
+    <button type="button" id="add" style="width:100%;margin-top:6px">Add a screen</button>
+  </section>
+
+  <section class="card">
+    <p class="h">Show a message</p>
+    <label class="k" for="msg">Message on every screen</label>
+    <input id="msg" type="text" maxlength="80" placeholder="Grandma visiting Saturday">
+    <div class="row" style="margin-top:8px">
+      <div style="flex:1"><label class="k" for="until">Until (optional)</label><input id="until" type="date"></div>
+      <div style="align-self:flex-end" class="row"><button type="button" id="clearMsg">Clear</button><button type="button" class="primary" id="postMsg">Post</button></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <p class="h">Automatic messages</p>
+    <div id="sources"></div>
+  </section>
+
+  <section class="card">
+    <p class="h">Schedule</p>
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <b style="font-size:15px">Night mode starts</b>
+      <div class="seg" id="night"><button type="button" data-v="sunset">Sunset</button><button type="button" data-v="8pm">8 PM</button></div>
+    </div>
+    <div class="grid2">
+      <div><label class="k" for="sleep">Screens sleep</label><input id="sleep" type="time"></div>
+      <div><label class="k" for="wake">Screens wake</label><input id="wake" type="time"></div>
+    </div>
+    <button type="button" class="primary" id="saveSched" style="width:100%;margin-top:10px">Save schedule</button>
+  </section>
+
+  <section class="card">
+    <p class="h">People, calendars and places</p>
+    <div id="info" class="note"></div>
+  </section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let state = null;
+  const toast = (t) => { const el = $('toast'); el.textContent = t; el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 1800); };
+  const api = async (path, method = 'GET', body) => {
+    const res = await fetch('/api/admin/' + path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'HTTP ' + res.status);
+    return res.json();
+  };
+  const ago = (ms) => {
+    if (!ms) return 'Not connected yet';
+    const m = Math.round((Date.now() - ms) / 60000);
+    return m < 15 ? 'Online' : m < 120 ? `Last seen ${m} min ago` : `Last seen ${Math.round(m / 60)} h ago`;
+  };
+
+  function render() {
+    $('who').textContent = state.email;
+    const origin = location.origin;
+    $('screens').innerHTML = state.boards.length ? state.boards.map((b) => {
+      const link = `${origin}/b/${b.id}/`;
+      const online = b.lastSeen && Date.now() - b.lastSeen < 15 * 60000;
+      return `<div class="screen" data-id="${b.id}">
+        <div class="row"><span class="name">${esc(b.name)}</span><button type="button" class="small" data-act="rename">Rename</button></div>
+        <div class="meta"><span class="dot" style="background:${online ? '#16A34A' : '#9CA3AF'}"></span>${ago(b.lastSeen)} · ${b.force === 'on' ? 'Kept on' : b.force === 'off' ? 'Turned off' : (state.screen.on ? 'Awake' : 'Sleeping') + ' on schedule'}</div>
+        <div class="link">${esc(link)}</div>
+        <div class="row" style="flex-wrap:wrap">
+          <button type="button" class="small" data-act="copy" data-link="${esc(link)}">Copy link</button>
+          <button type="button" class="small" data-act="open" data-link="${esc(link)}">Open</button>
+          <button type="button" class="small" data-act="refresh">Refresh now</button>
+          <div class="seg" aria-label="Power">${['auto', 'on', 'off'].map((m) => `<button type="button" data-act="power" data-mode="${m}" aria-pressed="${b.force === m}">${m === 'auto' ? 'Schedule' : m === 'on' ? 'On' : 'Off'}</button>`).join('')}</div>
+          <button type="button" class="small danger" data-act="delete">Delete</button>
+        </div>
+      </div>`;
+    }).join('') : '<div class="note">No screens yet.</div>';
+
+    const msg = state.message;
+    $('msg').value = msg?.text || '';
+    $('until').value = msg?.until || '';
+
+    const a = state.settings.announcements;
+    const defs = [['family', 'Family calendar', `All-day events, ${a.leadDays} days ahead`], ['birthdays', 'Birthdays', 'From the birthdays calendar'],
+      ['school', 'School calendar', 'District 27 days off'], ['holidays', 'Holidays', 'US holidays'], ['weatherAlerts', 'Weather alerts', 'National Weather Service']];
+    $('sources').innerHTML = defs.map(([k, t, d]) => `<div class="toggle"><div><b>${t}</b><span>${d}</span></div>
+      <button type="button" class="sw" data-src="${k}" aria-pressed="${!!a[k]}" aria-label="${t}"><i></i></button></div>`).join('');
+
+    const s = state.settings.schedule;
+    document.querySelectorAll('#night button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === s.nightStart)));
+    $('sleep').value = s.sleep; $('wake').value = s.wake;
+
+    const st = state.settings;
+    const person = (id) => st.people.find((p) => p.id === id)?.name || id;
+    $('info').innerHTML = `
+      <div class="chips" style="margin-bottom:8px">${st.people.map((p) => `<span class="chip">${esc(p.name)}</span>`).join('')}</div>
+      <div><b>Calendars:</b> ${st.calendars.map((c) => esc(c.label || (c.role ? c.role : person(c.person)))).join(', ')}</div>
+      <div><b>World clock:</b> ${st.worldClock.map((z) => esc(z.city)).join(', ')}</div>
+      <div><b>Drive times:</b> ${st.places.map((p) => esc(p.label)).join(', ')}</div>
+      <div style="margin-top:6px;color:#6B7280">These live in config/settings.json in the macboard repo. Ask Claude to change them.</div>`;
+  }
+
+  async function load() { state = await api('state'); render(); }
+
+  $('screens').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button'); if (!btn) return;
+    const id = btn.closest('.screen').dataset.id;
+    const act = btn.dataset.act;
+    try {
+      if (act === 'copy') { await navigator.clipboard.writeText(btn.dataset.link); toast('Link copied'); }
+      else if (act === 'open') window.open(btn.dataset.link, '_blank');
+      else if (act === 'refresh') { await api(`boards/${id}/refresh`, 'POST', {}); toast('Screen will refresh within 30 seconds'); }
+      else if (act === 'power') { await api(`boards/${id}/power`, 'POST', { mode: btn.dataset.mode }); toast('Saved, takes up to 2 minutes'); await load(); }
+      else if (act === 'rename') { const n = prompt('Screen name', state.boards.find((b) => b.id === id).name); if (n) { await api(`boards/${id}`, 'PATCH', { name: n }); await load(); } }
+      else if (act === 'delete') { if (confirm('Delete this screen? Its link stops working right away.')) { await api(`boards/${id}`, 'DELETE'); await load(); toast('Screen deleted'); } }
+    } catch (err) { toast(err.message); }
+  });
+  $('add').onclick = async () => { const n = prompt('Name for the new screen', 'Kitchen'); if (!n) return; await api('boards', 'POST', { name: n }); await load(); toast('Screen added'); };
+  $('postMsg').onclick = async () => { await api('message', 'PUT', { text: $('msg').value, until: $('until').value || undefined }); toast($('msg').value.trim() ? 'Message posted' : 'Message cleared'); };
+  $('clearMsg').onclick = async () => { $('msg').value = ''; $('until').value = ''; await api('message', 'PUT', { text: '' }); toast('Message cleared'); };
+  $('sources').addEventListener('click', async (e) => {
+    const b = e.target.closest('.sw'); if (!b) return;
+    const on = b.getAttribute('aria-pressed') !== 'true';
+    b.setAttribute('aria-pressed', String(on));
+    await api('settings', 'PUT', { announcements: { [b.dataset.src]: on } }); toast('Saved');
+  });
+  $('night').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; document.querySelectorAll('#night button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); });
+  $('saveSched').onclick = async () => {
+    const nightStart = document.querySelector('#night button[aria-pressed="true"]').dataset.v;
+    try { await api('settings', 'PUT', { schedule: { nightStart, sleep: $('sleep').value, wake: $('wake').value } }); toast('Schedule saved'); } catch (err) { toast(err.message); }
+  };
+  load().catch((e) => { $('screens').innerHTML = `<div class="note">Couldn't load: ${esc(e.message)}</div>`; });
+})();
+</script>
+</body>
+</html>
