@@ -42,9 +42,16 @@
     drop: (n, label) => `<svg class="ic" width="${n}" height="${n}" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="${esc(label)}"><path d="M12 2.5s-6.5 7-6.5 11.5a6.5 6.5 0 0 0 13 0C18.5 9.5 12 2.5 12 2.5z"/></svg>`,
     sock: (n, label) => `<svg class="ic" width="${n}" height="${n}" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="${esc(label)}"><path d="M8 2h7.5v8.6l3.6 3.4a3.7 3.7 0 0 1-5.1 5.4l-5.4-5.1A3.3 3.3 0 0 1 8 11.9V2z"/><rect x="8" y="5.2" width="7.5" height="1.6" fill="var(--p-bg, var(--card))"/></svg>`
   };
-  function wxIcon(code, n) {
-    if (code === 0 || code === 1) return SUN(n);
-    if (code === 2) return PARTLY(n);
+  const MOON_BIG = (n) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="var(--sun-fill)" stroke="var(--moon)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>`;
+  const PARTLY_NIGHT = (n) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 7.5A4 4 0 1 1 6 3a3.2 3.2 0 0 0 5.5 4.5z" fill="var(--sun-fill)" stroke="var(--moon)"/><path d="M9 20h9a3.5 3.5 0 0 0 .4-6.97A5 5 0 0 0 9 13.6 3.2 3.2 0 0 0 9 20z" fill="var(--cloud)" stroke="var(--icon)"/></svg>`;
+  function isNightNow() {
+    const now = wall(new Date(), tz());
+    const mins = now.getHours() * 60 + now.getMinutes();
+    return mins >= minutesOf(data?.weather?.today.sunset || '17:00') || mins < minutesOf(data?.weather?.today.sunrise || '07:00');
+  }
+  function wxIcon(code, n, night = false) {
+    if (code === 0 || code === 1) return night ? MOON_BIG(n) : SUN(n);
+    if (code === 2) return night ? PARTLY_NIGHT(n) : PARTLY(n);
     if ([71, 73, 75, 77, 85, 86].includes(code)) return SNOW(n);
     if ((code >= 51 && code <= 82) || code >= 95) return RAIN(n);
     return CLOUD(n);
@@ -155,7 +162,7 @@
     const cell = (k, v) => `<div><div class="k">${k}</div><div class="v">${v}</div></div>`;
     $('weather').innerHTML = `
       <div class="wx-now">
-        <div class="wx-top">${wxIcon(n.code, 62)}<span class="wx-temp">${n.temp}°</span>
+        <div class="wx-top">${wxIcon(n.code, 62, isNightNow())}<span class="wx-temp">${n.temp}°</span>
           <div class="wx-cond"><b>${wxText(n.code)}</b><span>Feels like ${n.feels}°</span><span>H ${t.hi}° · L ${t.lo}°</span></div></div>
         <div class="wx-grid">${cell('Wind', `${n.windDir} ${n.windMph} mph`)}${cell('Humidity', n.humidity + '%')}${cell('Precip', t.pop + '%')}
           ${cell('UV', t.uv)}${cell('Sunrise', to12(t.sunrise))}${cell('Sunset', to12(t.sunset))}</div>
