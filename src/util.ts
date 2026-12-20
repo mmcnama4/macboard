@@ -16,8 +16,12 @@ export async function cached<T>(key: string, ttlSeconds: number, fn: () => Promi
 }
 
 /** YYYY-MM-DD for an instant, in a given time zone. */
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
 export function localDate(d: Date, tz: string): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  // Building a formatter is slow; calendars call this thousands of times.
+  let f = dateFormats.get(tz);
+  if (!f) dateFormats.set(tz, f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }));
+  return f.format(d);
 }
 
 /** Whole days from date a to date b (both YYYY-MM-DD). */

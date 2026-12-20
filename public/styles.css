@@ -145,6 +145,8 @@ svg { display: block; }
 .traffic .tb { flex: 1; display: flex; gap: 12px; min-height: 0; }
 .mapbox { flex: 1; height: 100%; min-width: 0; border-radius: 16px; overflow: hidden; background: var(--map-bg); position: relative; }
 .mapbox svg.map, .mapbox .gmap { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Thin traffic lines: draw the map twice as big one zoom closer (same area), then shrink it by half. */
+.mapbox .gmap.thin { width: 200%; height: 200%; transform: scale(.5); transform-origin: 0 0; }
 .traffic .th span b { font-size: 14px; font-weight: 700; }
 .trips { width: 150px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; min-height: 0; }
 .trip { background: var(--tile); border-radius: 14px; padding: 4px 12px; line-height: 1.2; }

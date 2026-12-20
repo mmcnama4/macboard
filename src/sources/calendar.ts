@@ -1,6 +1,7 @@
-import ICAL from 'ical.js';
 import type { CalEvent, CalendarConfig, PersonRule, Settings } from '../types';
-import { addDays, localDate } from '../util';
+import { localDate } from '../util';
+import { readIcs } from './ics';
+import { hash } from '../config';
 
 /**
  * Parse one iCal feed and return the events that touch [fromDate, toDate] (YYYY-MM-DD, inclusive),
@@ -13,81 +14,28 @@ export function parseIcs(
   toDate: string,
   settings: Pick<Settings, 'timezone' | 'personRules'>
 ): CalEvent[] {
-  const root = new ICAL.Component(ICAL.parse(ics));
-  for (const vtz of root.getAllSubcomponents('vtimezone')) {
-    try { ICAL.TimezoneService.register(vtz); } catch { /* ignore bad zone */ }
-  }
-
-  const vevents = root.getAllSubcomponents('vevent');
-  const masters = new Map<string, ICAL.Event>();
-  const exceptions: ICAL.Event[] = [];
-  for (const ve of vevents) {
-    const ev = new ICAL.Event(ve);
-    if (ve.hasProperty('recurrence-id')) exceptions.push(ev);
-    else masters.set(ev.uid, ev);
-  }
-  for (const ex of exceptions) {
-    const master = masters.get(ex.uid);
-    if (master) master.relateException(ex);
-    else masters.set(ex.uid + '#' + ex.recurrenceId?.toString(), ex);
-  }
-
-  const out: CalEvent[] = [];
   const tz = settings.timezone;
-  const windowStart = Date.parse(addDays(fromDate, -1) + 'T00:00:00Z');
-  const windowEnd = Date.parse(addDays(toDate, 2) + 'T00:00:00Z');
-
-  const push = (start: ICAL.Time, end: ICAL.Time, title: string, uid: string) => {
+  const out: CalEvent[] = [];
+  for (const o of readIcs(ics, fromDate, toDate, tz)) {
     let date: string, endDate: string, startIso: string | undefined, endIso: string | undefined;
-    if (start.isDate) {
-      date = isoDate(start);
-      endDate = end && end.compare(start) > 0 ? addDays(isoDate(end), -1) : date;
+    if (o.allDay) {
+      date = o.startDate!; endDate = o.endDate!;
     } else {
-      const s = start.toJSDate(), e = end ? end.toJSDate() : s;
-      date = localDate(s, tz);
+      date = localDate(new Date(o.start!), tz);
       // An event ending exactly at midnight belongs to the day before.
-      endDate = localDate(new Date(Math.max(s.getTime(), e.getTime() - 1)), tz);
-      startIso = s.toISOString();
-      endIso = e.toISOString();
+      endDate = localDate(new Date(Math.max(o.start!, o.end! - 1)), tz);
+      startIso = new Date(o.start!).toISOString();
+      endIso = new Date(o.end!).toISOString();
     }
-    if (endDate < fromDate || date > toDate) return;
-    const { people, cleanTitle } = assignPeople(title, cal, settings.personRules);
+    if (endDate < fromDate || date > toDate) continue;
+    const { people, cleanTitle } = assignPeople(o.title, cal, settings.personRules);
     out.push({
-      id: `${cal.id}:${uid}:${date}:${startIso || ''}`,
-      title: cleanTitle,
-      date, endDate,
-      allDay: start.isDate,
-      start: startIso, end: endIso,
-      calendar: cal.id,
-      people,
-      icon: cal.icon
+      id: `${cal.id}:${o.uid}:${date}:${startIso || ''}`,
+      title: cleanTitle, date, endDate, allDay: o.allDay,
+      start: startIso, end: endIso, calendar: cal.id, people, icon: cal.icon
     });
-  };
-
-  for (const ev of masters.values()) {
-    if ((ev.component.getFirstPropertyValue('status') as string | null)?.toUpperCase() === 'CANCELLED') continue;
-    if (ev.isRecurring()) {
-      const it = ev.iterator();
-      let next: ICAL.Time | null;
-      let guard = 0;
-      while ((next = it.next()) && guard++ < 2000) {
-        const t = next.toJSDate().getTime();
-        if (t > windowEnd) break;
-        const d = ev.getOccurrenceDetails(next);
-        if (d.endDate.toJSDate().getTime() < windowStart) continue;
-        const item = d.item;
-        if ((item.component.getFirstPropertyValue('status') as string | null)?.toUpperCase() === 'CANCELLED') continue;
-        push(d.startDate, d.endDate, item.summary || '(No title)', ev.uid);
-      }
-    } else if (ev.startDate) {
-      push(ev.startDate, ev.endDate, ev.summary || '(No title)', ev.uid);
-    }
   }
   return out.sort(compareEvents);
-}
-
-function isoDate(t: ICAL.Time): string {
-  return `${t.year}-${String(t.month).padStart(2, '0')}-${String(t.day).padStart(2, '0')}`;
 }
 
 export function assignPeople(title: string, cal: CalendarConfig, rules: PersonRule[]) {
@@ -109,24 +57,48 @@ export function compareEvents(a: CalEvent, b: CalEvent): number {
 }
 
 /** Fetch every configured calendar (urls from settings or the CALENDAR_URLS secret). */
+export type ParseOne = (cal: CalendarConfig & { url: string }) => Promise<CalEvent[]>;
+
+/** Fetch and parse one feed. */
+export async function loadCalendar(cal: CalendarConfig & { url: string }, fromDate: string, toDate: string,
+  settings: Pick<Settings, 'timezone' | 'personRules'>): Promise<CalEvent[]> {
+  const res = await fetch(cal.url, { cf: { cacheTtl: 300, cacheEverything: true } } as RequestInit);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return parseIcs(await res.text(), cal, fromDate, toDate, settings);
+}
+
+const FRESH = 15 * 60 * 1000;
+
+/**
+ * All calendars for the window. Each feed's parsed events are cached for 15 minutes (and kept
+ * as a fallback for a day), and parsing runs through parseOne, which the Worker points at a
+ * separate invocation so one huge feed can't use up the screen request's CPU time.
+ */
 export async function fetchCalendars(
   settings: Settings,
   urls: Record<string, string>,
   fromDate: string,
-  toDate: string
+  toDate: string,
+  parseOne: ParseOne,
+  background: (p: Promise<unknown>) => void = () => {}
 ): Promise<{ events: CalEvent[]; errors: string[] }> {
   const errors: string[] = [];
-  const results = await Promise.all(settings.calendars.map(async (cal) => {
-    const url = cal.url || urls[cal.id];
+  const cache = typeof caches !== 'undefined' ? (caches as unknown as { default: Cache }).default : null;
+  const results = await Promise.all(settings.calendars.map(async (c) => {
+    const url = c.url || urls[c.id];
     if (!url) return [];
-    try {
-      const res = await fetch(url, { cf: { cacheTtl: 300, cacheEverything: true } } as RequestInit);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return parseIcs(await res.text(), cal, fromDate, toDate, settings);
-    } catch (e) {
-      errors.push(`calendar ${cal.id}: ${(e as Error).message}`);
-      return [];
-    }
+    const cal = { ...c, url };
+    const key = new Request('https://macboard-cache.internal/cal/' + hash(JSON.stringify([cal, fromDate, toDate, settings.timezone, settings.personRules])));
+    const hit = cache ? await cache.match(key).then((r) => r?.json() as Promise<{ at: number; events: CalEvent[] }> | undefined).catch(() => undefined) : undefined;
+    const refresh = async () => {
+      const events = await parseOne(cal);
+      if (cache) await cache.put(key, new Response(JSON.stringify({ at: Date.now(), events }), { headers: { 'cache-control': 'max-age=86400', 'content-type': 'application/json' } }));
+      return events;
+    };
+    if (hit && Date.now() - hit.at < FRESH) return hit.events;
+    if (hit) { background(refresh().catch(() => {})); return hit.events; } // show the last copy, update behind the scenes
+    try { return await refresh(); }
+    catch (e) { errors.push(`calendar ${c.id}: ${(e as Error).message}`); return []; }
   }));
   // The same event often sits on two calendars (an invite plus the family copy): show it once.
   const seen = new Set<string>();

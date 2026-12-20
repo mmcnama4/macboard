@@ -11,15 +11,12 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
-  "dependencies": {
-    "ical.js": "^2.2.1"
-  },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20251201.0",
+    "@types/node": "^24.0.0",
     "typescript": "^5.6.0",
     "vitest": "^3.2.0",
-    "wrangler": "^4.50.0",
-    "@types/node": "^24.0.0"
+    "wrangler": "^4.50.0"
   },
   "overrides": {
     "@types/node": "$@types/node"

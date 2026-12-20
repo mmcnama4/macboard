@@ -146,7 +146,7 @@ export function applyChanges(current: Override, body: Record<string, any>, effec
     if (!Array.isArray(t.places) || t.places.length > 6) fail('Up to 6 places');
     next.places = t.places.map((p: any) => ({ label: str(p.label, 20, 'Place name'), destination: str(p.destination, 200, 'Address') }));
     const zoom = Math.round(Number(t.zoom));
-    next.trafficMap = { zoom: zoom >= 8 && zoom <= 13 ? zoom : 10 };
+    next.trafficMap = { zoom: zoom >= 8 && zoom <= 13 ? zoom : 10, lines: t.lines === 'regular' ? 'regular' : 'thin' };
   }
 
   if (body.markets) {

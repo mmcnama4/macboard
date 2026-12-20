@@ -273,9 +273,10 @@
       try {
         // Centered on the home city set in the admin page.
         const loc = data.settings.location;
-        const c = { lat: loc.lat, lng: loc.lon, zoom: data.settings.trafficMap?.zoom || 10 };
+        const thin = (data.settings.trafficMap?.lines || 'thin') === 'thin';
+        const c = { lat: loc.lat, lng: loc.lon, zoom: (data.settings.trafficMap?.zoom || 10) + (thin ? 1 : 0) };
         const el = document.createElement('div');
-        el.className = 'gmap';
+        el.className = thin ? 'gmap thin' : 'gmap';
         $('mapbox').innerHTML = '';
         $('mapbox').appendChild(el);
         gmap = new google.maps.Map(el, {

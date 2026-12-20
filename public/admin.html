@@ -281,6 +281,8 @@
       ${D.places.length < 6 ? '<div><button type="button" class="ghost" data-act="addPlace">+ Add place</button></div>' : ''}
       <div class="row"><span class="grow note" style="font-weight:700;color:#374151">Map, centered on ${esc(D.location.name)}</span>
         <div class="seg" id="zoom">${[[9, 'Wide'], [10, 'Normal'], [11, 'Close']].map(([z, t]) => `<button type="button" data-z="${z}" aria-pressed="${D.trafficMap.zoom === z}">${t}</button>`).join('')}</div></div>
+      <div class="row"><span class="grow note" style="font-weight:700;color:#374151">Traffic lines</span>
+        <div class="seg" id="lines">${[['thin', 'Thin'], ['regular', 'Regular']].map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${(D.trafficMap.lines || 'thin') === v}">${t}</button>`).join('')}</div></div>
       <div class="row"><span class="grow"></span><button type="button" class="primary" data-act="saveTraffic">Save</button></div>
     </section>`;
   }
@@ -357,7 +359,7 @@
     const act = b.dataset.act;
     try {
       if (b.closest('#power')) { await api(`boards/${boardId}/power`, 'POST', { mode: b.dataset.mode }); toast('Saved. Takes up to 2 minutes'); return load(); }
-      if (b.closest('#night') || b.closest('#zoom')) { b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); if (b.dataset.z) { collect(); D.trafficMap.zoom = +b.dataset.z; } return; }
+      if (b.closest('#night') || b.closest('#zoom') || b.closest('#lines')) { b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); if (b.dataset.z) { collect(); D.trafficMap.zoom = +b.dataset.z; } if (b.closest('#lines')) { collect(); D.trafficMap.lines = b.dataset.v; } return; }
       if (b.dataset.src) { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); return save({ announcements: { [b.dataset.src]: on } }); }
       if (b.dataset.person) { collect(); openPerson = openPerson === b.dataset.person ? null : b.dataset.person; return render(); }
       if (b.dataset.color) { collect(); D.people.find((x) => x.id === openPerson).color = b.dataset.color; return render(); }
@@ -407,7 +409,7 @@
         case 'savePhotos': await save({ photos: { albums: $('albums').value.split(/\s+/).filter(Boolean), intervalMinutes: Number($('photoMins').value) } }, 'Photos saved. The screen picks them up within 5 minutes'); break;
         case 'addPlace': collect(); D.places.push({ label: '', destination: '' }); render(); document.querySelector('[data-place]:last-child input').focus(); break;
         case 'rmPlace': collect(); D.places.splice(+b.dataset.i, 1); render(); break;
-        case 'saveTraffic': collect(); await save({ traffic: { homeAddress: D.homeAddress, places: D.places, zoom: D.trafficMap.zoom } }); break;
+        case 'saveTraffic': collect(); await save({ traffic: { homeAddress: D.homeAddress, places: D.places, zoom: D.trafficMap.zoom, lines: D.trafficMap.lines || 'thin' } }); break;
         case 'saveMarkets': await save({ markets: [...document.querySelectorAll('[data-market]')].map((el) => ({ label: el.querySelector('[data-f=label]').value, symbol: el.querySelector('[data-f=symbol]').value, prefix: el.querySelector('[data-f=prefix]').checked ? '$' : '' })) }); break;
         case 'saveSchedule': await save({ schedule: { nightStart: document.querySelector('#night [aria-pressed="true"]').dataset.v, sleep: $('sleep').value, wake: $('wake').value } }); break;
       }

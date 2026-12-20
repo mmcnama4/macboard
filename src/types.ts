@@ -16,6 +16,10 @@ export interface Env {
   GOOGLE_MAPS_KEY?: string;
   /** Google Maps JavaScript API key for the live traffic map (sent to the page; restrict it to dash.mcnamaras.net). */
   GOOGLE_MAPS_BROWSER_KEY?: string;
+  /** This Worker, so a heavy calendar can be parsed in its own invocation. */
+  SELF?: Fetcher;
+  /** Shared secret for that internal call. */
+  INTERNAL_KEY?: string;
 }
 
 export interface Person { id: string; name: string; initials: string; color: string }
@@ -39,7 +43,7 @@ export interface Settings {
   people: Person[];
   calendars: CalendarConfig[];
   personRules: PersonRule[];
-  trafficMap: { zoom: number };
+  trafficMap: { zoom: number; lines?: 'thin' | 'regular' };
   /** Starting point for drive times (falls back to the HOME_ADDRESS secret). */
   homeAddress?: string;
   places: Place[];

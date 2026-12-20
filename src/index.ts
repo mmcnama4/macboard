@@ -1,7 +1,7 @@
 import schoolData from '../data/school-nb27.json';
 import type { Dashboard, Env, Settings } from './types';
 import { addDays, json, localDate } from './util';
-import { fetchCalendars } from './sources/calendar';
+import { fetchCalendars, loadCalendar } from './sources/calendar';
 import { fetchAlerts, fetchWeather } from './sources/weather';
 import { fetchMarkets } from './sources/markets';
 import { fetchTrips } from './sources/traffic';
@@ -18,10 +18,17 @@ const ASSET_RE = /^(app\.js|styles\.css)$/;
 const DEMO_ID = 'demo00000000000000000000';
 
 export default {
-  async fetch(req: Request, env: EnvWithVersion): Promise<Response> {
+  async fetch(req: Request, env: EnvWithVersion, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     const path = url.pathname;
     if (path === '/health') return new Response('ok');
+
+    // One calendar feed, parsed in its own invocation (called by this Worker through SELF).
+    if (path === '/__calendar' && req.method === 'POST' && env.INTERNAL_KEY && req.headers.get('x-internal') === env.INTERNAL_KEY) {
+      const b = await req.json() as { cal: any; from: string; to: string; timezone: string; personRules: any[] };
+      try { return json(await loadCalendar(b.cal, b.from, b.to, { timezone: b.timezone, personRules: b.personRules })); }
+      catch (e) { return json({ error: (e as Error).message }, { status: 502 }); }
+    }
     const version = env.CF_VERSION?.id || 'dev';
 
     // ---------- Screens: /b/<id>/... (open; the long random id is the key) ----------
@@ -36,7 +43,7 @@ export default {
       if (ASSET_RE.test(asset)) return env.ASSETS.fetch(new Request(new URL('/' + asset, url), req));
       const settings = await loadSettings(env, id);
       if (rest === '/api/dashboard') {
-        const dash = env.DEMO === '1' && id === DEMO_ID ? demoDashboard(settings, version) : await buildDashboard(env, settings, version, id);
+        const dash = env.DEMO === '1' && id === DEMO_ID ? demoDashboard(settings, version) : await buildDashboard(env, settings, version, id, ctx);
         dash.settings = forScreen(dash.settings);
         dash.mapsKey = env.GOOGLE_MAPS_BROWSER_KEY || undefined;
         return json(dash);
@@ -164,7 +171,7 @@ export function screenScheduledOn(settings: Settings, at = new Date()) {
   return { on, now };
 }
 
-async function buildDashboard(env: Env, settings: Settings, version: string, boardId: string): Promise<Dashboard> {
+async function buildDashboard(env: Env, settings: Settings, version: string, boardId: string, ctx: ExecutionContext): Promise<Dashboard> {
   const errors: string[] = [];
   const tz = settings.timezone;
   const today = localDate(new Date(), tz);
@@ -174,12 +181,24 @@ async function buildDashboard(env: Env, settings: Settings, version: string, boa
   let urls: Record<string, string> = {};
   try { urls = env.CALENDAR_URLS ? JSON.parse(env.CALENDAR_URLS) : {}; } catch { errors.push('CALENDAR_URLS is not valid JSON'); }
 
+  const from = sunday, to = addDays(today, 35);
+  const parseOne = async (cal: Settings['calendars'][number] & { url: string }) => {
+    if (!env.SELF || !env.INTERNAL_KEY) return loadCalendar(cal, from, to, settings);
+    const res = await env.SELF.fetch('https://macboard.internal/__calendar', {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-internal': env.INTERNAL_KEY },
+      body: JSON.stringify({ cal, from, to, timezone: settings.timezone, personRules: settings.personRules })
+    });
+    const j = await res.json().catch(() => ({ error: `HTTP ${res.status}` })) as any;
+    if (!res.ok || !Array.isArray(j)) throw new Error(j?.error || `HTTP ${res.status}`);
+    return j;
+  };
+
   const settle = async <T>(name: string, p: Promise<T>, fallback: T): Promise<T> => {
     try { return await p; } catch (e) { errors.push(`${name}: ${(e as Error).message}`); return fallback; }
   };
 
   const [cal, weather, alerts, markets, trips, photos, message] = await Promise.all([
-    settle('calendar', fetchCalendars(settings, urls, sunday, addDays(today, 35)), { events: [], errors: [] }),
+    settle('calendar', fetchCalendars(settings, urls, sunday, addDays(today, 35), parseOne, (p) => ctx.waitUntil(p)), { events: [], errors: [] }),
     settle('weather', fetchWeather(settings), null),
     settle('alerts', fetchAlerts(settings), []),
     settle('markets', fetchMarkets(settings.markets), []),
