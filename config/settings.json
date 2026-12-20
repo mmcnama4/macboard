@@ -1,59 +1,167 @@
 {
   "timezone": "America/Chicago",
-  "location": { "name": "Northbrook", "lat": 42.1275, "lon": -87.829 },
-
+  "location": {
+    "name": "Northbrook",
+    "lat": 42.1275,
+    "lon": -87.829
+  },
   "worldClock": [
-    { "city": "Paris", "tz": "Europe/Paris" },
-    { "city": "Los Angeles", "tz": "America/Los_Angeles" },
-    { "city": "Skopje", "tz": "Europe/Skopje" },
-    { "city": "Hong Kong", "tz": "Asia/Hong_Kong" },
-    { "city": "Kuala Lumpur", "tz": "Asia/Kuala_Lumpur" }
+    {
+      "city": "Paris",
+      "tz": "Europe/Paris"
+    },
+    {
+      "city": "Los Angeles",
+      "tz": "America/Los_Angeles"
+    },
+    {
+      "city": "Skopje",
+      "tz": "Europe/Skopje"
+    },
+    {
+      "city": "Hong Kong",
+      "tz": "Asia/Hong_Kong"
+    },
+    {
+      "city": "Kuala Lumpur",
+      "tz": "Asia/Kuala_Lumpur"
+    }
   ],
-
   "people": [
-    { "id": "matt", "name": "Matt", "initials": "MA", "color": "blue" },
-    { "id": "mari", "name": "Mari", "initials": "MR", "color": "pink" },
-    { "id": "jake", "name": "Jake", "initials": "J", "color": "green" },
-    { "id": "emma", "name": "Emma", "initials": "E", "color": "orange" },
-    { "id": "family", "name": "Family", "initials": "F", "color": "teal" }
+    {
+      "id": "matt",
+      "name": "Matt",
+      "initials": "MA",
+      "color": "blue"
+    },
+    {
+      "id": "mari",
+      "name": "Mari",
+      "initials": "MR",
+      "color": "pink"
+    },
+    {
+      "id": "jake",
+      "name": "Jake",
+      "initials": "J",
+      "color": "green"
+    },
+    {
+      "id": "emma",
+      "name": "Emma",
+      "initials": "E",
+      "color": "orange"
+    },
+    {
+      "id": "family",
+      "name": "Family",
+      "initials": "F",
+      "color": "teal"
+    }
   ],
-
   "calendars": [
-    { "id": "matt", "person": "matt" },
-    { "id": "pc", "person": "matt", "icon": "drop", "label": "Precision Colors" },
-    { "id": "ncf", "person": "matt", "icon": "sock", "label": "No Cold Feet" },
-    { "id": "mari", "person": "mari" },
-    { "id": "family", "person": "family", "announce": true },
-    { "id": "birthdays", "role": "birthdays" },
+    {
+      "id": "matt",
+      "person": "matt"
+    },
+    {
+      "id": "pc",
+      "person": "matt",
+      "icon": "drop",
+      "label": "Precision Colors"
+    },
+    {
+      "id": "ncf",
+      "person": "matt",
+      "icon": "sock",
+      "label": "No Cold Feet"
+    },
+    {
+      "id": "mari",
+      "person": "mari"
+    },
+    {
+      "id": "family",
+      "person": "family",
+      "announce": true
+    },
+    {
+      "id": "emma",
+      "person": "emma"
+    },
+    {
+      "id": "birthdays",
+      "role": "birthdays"
+    },
     {
       "id": "holidays",
       "role": "holidays",
       "url": "https://calendar.google.com/calendar/ical/en.usa%23holiday%40group.v.calendar.google.com/public/basic.ics"
     }
   ],
-
   "personRules": [
-    { "pattern": "^Jake\\s*[-:]\\s*", "people": ["jake"], "strip": true },
-    { "pattern": "^Emma\\s*[-:]\\s*", "people": ["emma"], "strip": true },
-    { "pattern": "\\bkids\\b", "people": ["jake", "emma"] }
+    {
+      "pattern": "^Jake\\s*[-:]\\s*",
+      "people": [
+        "jake"
+      ],
+      "strip": true
+    },
+    {
+      "pattern": "^Emma\\s*[-:]\\s*",
+      "people": [
+        "emma"
+      ],
+      "strip": true
+    },
+    {
+      "pattern": "\\bkids\\b",
+      "people": [
+        "jake",
+        "emma"
+      ]
+    }
   ],
-
-  "trafficMap": { "lat": 42.05, "lng": -87.936245, "zoom": 10 },
-
+  "trafficMap": {
+    "lat": 42.05,
+    "lng": -87.936245,
+    "zoom": 10
+  },
   "places": [
-    { "label": "The Loop", "destination": "Chicago Loop, Chicago, IL" },
-    { "label": "O’Hare", "destination": "O'Hare International Airport, Chicago, IL" },
-    { "label": "Office", "destination": "3384 Commercial Ave, Northbrook, IL 60062" },
-    { "label": "Parents", "destination": "Buffalo Grove, IL" }
+    {
+      "label": "The Loop",
+      "destination": "Chicago Loop, Chicago, IL"
+    },
+    {
+      "label": "O’Hare",
+      "destination": "O'Hare International Airport, Chicago, IL"
+    },
+    {
+      "label": "Office",
+      "destination": "3384 Commercial Ave, Northbrook, IL 60062"
+    },
+    {
+      "label": "Parents",
+      "destination": "Buffalo Grove, IL"
+    }
   ],
-
   "markets": [
-    { "label": "BTC", "symbol": "BTC-USD", "prefix": "$" },
-    { "label": "S&P 500", "symbol": "^GSPC", "prefix": "" }
+    {
+      "label": "BTC",
+      "symbol": "BTC-USD",
+      "prefix": "$"
+    },
+    {
+      "label": "S&P 500",
+      "symbol": "^GSPC",
+      "prefix": ""
+    }
   ],
-
-  "schedule": { "nightStart": "sunset", "sleep": "22:30", "wake": "06:00" },
-
+  "schedule": {
+    "nightStart": "sunset",
+    "sleep": "22:30",
+    "wake": "06:00"
+  },
   "announcements": {
     "leadDays": 3,
     "family": true,
@@ -62,6 +170,7 @@
     "holidays": true,
     "weatherAlerts": true
   },
-
-  "photos": { "intervalMinutes": 10 }
+  "photos": {
+    "intervalMinutes": 10
+  }
 }
