@@ -20,9 +20,12 @@ export function demoDashboard(settings: Settings, version: string): Dashboard {
     const date = addDays(sunday, day);
     return {
       id: `${calendar}:${title}:${date}`, title, date, endDate: addDays(date, days - 1), allDay: !time,
-      start: time ? zonedIso(date, time, tz) : undefined, calendar, people, icon
+      start: time ? zonedIso(date, time, tz) : undefined,
+      end: time ? new Date(Date.parse(zonedIso(date, time, tz)) + (DEMO_MINUTES[title] ?? 60) * 60000).toISOString() : undefined,
+      calendar, people, icon
     };
   };
+  const DEMO_MINUTES: Record<string, number> = { 'Kids off bus': 15, 'School pickup': 30, 'Review Judith’s email': 30, 'Haircut': 45, 'Harlow’s 6th birthday party': 120, 'Sunday school': 90, 'Ice skating': 90, 'Besties dinner': 150, 'Doomsday': 150, 'Lego club': 50 };
   const events: CalEvent[] = [
     ev(0, '09:00', 'Sunday school', 'family', ['emma']),
     ev(0, '13:00', 'Harlow’s 6th birthday party', 'family', ['emma']),

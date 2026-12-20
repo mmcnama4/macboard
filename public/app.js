@@ -89,6 +89,15 @@
     const c = calCfg(e.calendar);
     return e.icon && CAL_ICONS[e.icon] ? CAL_ICONS[e.icon](n, c.label || e.icon) : '';
   }
+  /** "30m", "1h", "1h 30m" for timed events; nothing for all-day or zero-length ones. */
+  function durationText(e) {
+    if (e.allDay || !e.start || !e.end) return '';
+    const m = Math.round((Date.parse(e.end) - Date.parse(e.start)) / 60000);
+    if (m <= 0) return '';
+    if (m < 60) return m + 'm';
+    if (m >= 24 * 60) return Math.round(m / 1440) + 'd';
+    return Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '');
+  }
   function timeParts(e) {
     if (e.allDay || !e.start) return null;
     const d = new Date(e.start);
@@ -316,7 +325,8 @@
       weekEl.innerHTML = days.map((d) => {
         const items = data.events.filter((e) => covers(e, d)).map((e) => {
           const tp = timeParts(e);
-          return `<div class="wi ${colorClass(e, P)}"><div class="wt">${tp ? tp.t : 'All day'}${iconHtml(e, 13)}</div><div class="wn">${esc(e.title)}</div></div>`;
+          const dur = durationText(e);
+          return `<div class="wi ${colorClass(e, P)}"><div class="wt">${tp ? tp.t : 'All day'}${dur ? `<span class="wd">${dur}</span>` : ''}${iconHtml(e, 13)}</div><div class="wn">${esc(e.title)}</div></div>`;
         }).join('');
         return `<div class="wcol ${d === today ? 'today' : ''}">${dayHead(d)}${items}</div>`;
       }).join('');

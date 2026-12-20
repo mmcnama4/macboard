@@ -124,7 +124,8 @@ svg { display: block; }
 .wcol .wh b { font-size: 22px; font-weight: 800; }
 .wcol.today .wh b { color: var(--today-num); }
 .wi { background: var(--p-bg); border-left: 3px solid var(--p-dot); border-radius: 8px; padding: 5px 6px; }
-.wi .wt { display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 800; color: var(--p-fg); }
+.wi .wt { display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 800; color: var(--p-fg); flex-wrap: wrap; }
+.wi .wd { font-weight: 600; opacity: .7; }
 .wi .wn { font-size: 12px; font-weight: 600; line-height: 1.25; color: var(--event-text); overflow-wrap: break-word; hyphens: auto; }
 .key { display: flex; align-items: center; gap: 22px; border-top: 1px solid var(--rule); padding-top: 10px; }
 .key span { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; color: var(--sub); }
