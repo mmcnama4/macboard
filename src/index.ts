@@ -185,7 +185,7 @@ async function buildDashboard(env: Env, settings: Settings, version: string): Pr
     settle('alerts', fetchAlerts(settings), []),
     settle('markets', fetchMarkets(settings.markets), []),
     // Skip paid traffic lookups while the screen is asleep.
-    screenScheduledOn(settings).on ? settle('traffic', fetchTrips(settings.places, env.HOME_ADDRESS, env.GOOGLE_MAPS_KEY), []) : Promise.resolve([]),
+    screenScheduledOn(settings).on ? settle('traffic', fetchTrips(settings.places, env.HOME_ADDRESS, env.GOOGLE_MAPS_KEY, env.DASH_KV, settings.timezone), []) : Promise.resolve([]),
     settle('photos', listPhotos(env.PHOTOS), []),
     env.DASH_KV ? env.DASH_KV.get('message', 'json').catch(() => null) as Promise<{ text: string; until?: string } | null> : Promise.resolve(null)
   ]);

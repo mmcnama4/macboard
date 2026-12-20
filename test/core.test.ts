@@ -120,3 +120,12 @@ describe('announcements', () => {
     expect(birthdayName('Jahna’s Birthday')).toBe('Jahna');
   });
 });
+
+import { tripMaxAgeMinutes } from '../src/sources/traffic';
+describe('traffic refresh', () => {
+  it('refreshes faster at weekday rush hour', () => {
+    expect(tripMaxAgeMinutes(new Date('2026-12-21T13:30:00Z'), 'America/Chicago')).toBe(20); // Mon 7:30
+    expect(tripMaxAgeMinutes(new Date('2026-12-21T18:00:00Z'), 'America/Chicago')).toBe(60); // Mon noon
+    expect(tripMaxAgeMinutes(new Date('2026-12-19T13:30:00Z'), 'America/Chicago')).toBe(60); // Sat 7:30
+  });
+});
