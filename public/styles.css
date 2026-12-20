@@ -97,7 +97,7 @@ svg { display: block; }
 .bday b { display: block; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bday span { font-size: 14px; font-weight: 600; color: var(--bday-fg); }
 .cal-main { flex: 1; display: flex; gap: 22px; min-height: 0; }
-.agenda { width: 390px; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; }
+.agenda { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; }
 .agenda .head { display: flex; align-items: baseline; gap: 10px; }
 .agenda .head b { font-size: 26px; font-weight: 800; }
 .agenda .head span { font-size: 17px; font-weight: 600; color: var(--mute); }
@@ -116,7 +116,7 @@ svg { display: block; }
 .tmr { display: flex; gap: 10px; align-items: center; font-size: 16px; font-weight: 600; color: var(--sub); }
 .tmr .d { width: 10px; height: 10px; border-radius: 50%; background: var(--p-dot); flex: none; }
 .tmr .w { width: 76px; font-weight: 700; flex: none; }
-.week { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; min-width: 0; }
+.week { flex: 2 1 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; min-width: 0; }
 .wcol { display: flex; flex-direction: column; gap: 6px; border-radius: 16px; padding: 8px 5px; background: var(--day-col); min-width: 0; overflow: hidden; }
 .wcol.today { background: var(--today-col); }
 .wcol .wh { text-align: center; padding-bottom: 4px; }
