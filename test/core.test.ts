@@ -129,3 +129,16 @@ describe('traffic refresh', () => {
     expect(tripMaxAgeMinutes(new Date('2026-12-19T13:30:00Z'), 'America/Chicago')).toBe(60); // Sat 7:30
   });
 });
+
+import { extractAlbumPhotos, isAlbumUrl } from '../src/sources/photos';
+describe('google photos albums', () => {
+  it('pulls photo links from a shared album page', () => {
+    const html = 'x["https://lh3.googleusercontent.com/pw/AAA_1",4032,3024,null]y["https://lh3.googleusercontent.com/pw/AAA_1",4032,3024]["https://lh3.googleusercontent.com/pw/BBB-2",1080,1920]["https://lh3.googleusercontent.com/pw/ICON",64,64]';
+    expect(extractAlbumPhotos(html)).toEqual(['https://lh3.googleusercontent.com/pw/AAA_1', 'https://lh3.googleusercontent.com/pw/BBB-2']);
+  });
+  it('accepts only shared album links', () => {
+    expect(isAlbumUrl('https://photos.app.goo.gl/AbC123')).toBe(true);
+    expect(isAlbumUrl('https://photos.google.com/share/AF1Qip?key=xyz')).toBe(true);
+    expect(isAlbumUrl('https://evil.example.com/x')).toBe(false);
+  });
+});

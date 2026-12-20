@@ -355,7 +355,7 @@
   function nextPhoto() {
     const list = data?.photos || [];
     const el = $('photo');
-    if (!list.length) { el.style.backgroundImage = ''; el.textContent = 'Add photos to the dash-photos bucket'; return; }
+    if (!list.length) { el.style.backgroundImage = ''; el.textContent = 'Add a Google Photos album in the admin page'; return; }
     if (photoOrder.length !== list.length) {
       photoOrder = list.slice().sort(() => Math.random() - 0.5);
       photoIdx = 0;

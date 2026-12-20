@@ -76,6 +76,17 @@
   </section>
 
   <section class="card">
+    <p class="h">Photos</p>
+    <label class="k" for="albums">Google Photos shared album links, one per line</label>
+    <textarea id="albums" rows="3" placeholder="https://photos.app.goo.gl/..." style="width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:10px 12px;border:1px solid #E5E7EB;border-radius:12px;background:#F9FAFB;resize:vertical"></textarea>
+    <div class="row" style="margin-top:8px;align-items:flex-end">
+      <div style="flex:1"><label class="k" for="photoMins">Change photo every (minutes)</label><input id="photoMins" type="number" min="1" max="120"></div>
+      <button type="button" class="primary" id="savePhotos">Save photos</button>
+    </div>
+    <div class="note" style="margin-top:8px">In Google Photos, open the album, tap Share, then Create link. New photos added to the album show up within a few hours.</div>
+  </section>
+
+  <section class="card">
     <p class="h">Schedule</p>
     <div class="row" style="justify-content:space-between;margin-bottom:10px">
       <b style="font-size:15px">Night mode starts</b>
@@ -145,6 +156,9 @@
     document.querySelectorAll('#night button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === s.nightStart)));
     $('sleep').value = s.sleep; $('wake').value = s.wake;
 
+    $('albums').value = (state.settings.photos.albums || []).join('\n');
+    $('photoMins').value = state.settings.photos.intervalMinutes;
+
     const st = state.settings;
     const person = (id) => st.people.find((p) => p.id === id)?.name || id;
     $('info').innerHTML = `
@@ -183,6 +197,10 @@
   $('saveSched').onclick = async () => {
     const nightStart = document.querySelector('#night button[aria-pressed="true"]').dataset.v;
     try { await api('settings', 'PUT', { schedule: { nightStart, sleep: $('sleep').value, wake: $('wake').value } }); toast('Schedule saved'); } catch (err) { toast(err.message); }
+  };
+  $('savePhotos').onclick = async () => {
+    const albums = $('albums').value.split(/\s+/).map((u) => u.trim()).filter(Boolean);
+    try { await api('settings', 'PUT', { photos: { albums, intervalMinutes: Number($('photoMins').value) } }); toast('Photos saved, screens pick them up within 5 minutes'); } catch (err) { toast(err.message); }
   };
   load().catch((e) => { $('screens').innerHTML = `<div class="note">Couldn't load: ${esc(e.message)}</div>`; });
 })();

@@ -6,7 +6,7 @@ import { fetchCalendars } from './sources/calendar';
 import { fetchAlerts, fetchWeather } from './sources/weather';
 import { fetchMarkets } from './sources/markets';
 import { fetchTrips } from './sources/traffic';
-import { listPhotos, servePhoto } from './sources/photos';
+import { listPhotos, servePhoto, listAlbumPhotos, isAlbumUrl } from './sources/photos';
 import { buildAnnouncements, upcomingBirthdays, type SchoolDay } from './announce';
 import { demoDashboard } from './demo';
 import { accessEmail } from './access';
@@ -143,6 +143,15 @@ async function admin(req: Request, env: Env, settings: Settings, email: string, 
       next.announcements = { ...settings.announcements };
       for (const k of keys) if (typeof a[k] === 'boolean') next.announcements[k] = a[k] as boolean;
     }
+    if (body?.photos) {
+      const ph = body.photos as { albums?: unknown; intervalMinutes?: unknown };
+      const albums = (Array.isArray(ph.albums) ? ph.albums : [])
+        .map((u: unknown) => String(u).trim()).filter(Boolean);
+      if (albums.length > 5 || albums.some((u: string) => !isAlbumUrl(u))) return json({ error: 'Use a Google Photos shared album link (photos.app.goo.gl/... or photos.google.com/share/...)' }, { status: 400 });
+      const mins = Number(ph.intervalMinutes) || settings.photos.intervalMinutes;
+      next.photos = { intervalMinutes: Math.min(120, Math.max(1, Math.round(mins))), albums };
+      await kv.delete('albumcache');
+    }
     await kv.put('settings', JSON.stringify(next));
     return json({ ok: true });
   }
@@ -186,7 +195,7 @@ async function buildDashboard(env: Env, settings: Settings, version: string): Pr
     settle('markets', fetchMarkets(settings.markets), []),
     // Skip paid traffic lookups while the screen is asleep.
     screenScheduledOn(settings).on ? settle('traffic', fetchTrips(settings.places, env.HOME_ADDRESS, env.GOOGLE_MAPS_KEY, env.DASH_KV, settings.timezone), []) : Promise.resolve([]),
-    settle('photos', listPhotos(env.PHOTOS), []),
+    settle('photos', Promise.all([listPhotos(env.PHOTOS), listAlbumPhotos(settings.photos.albums || [], env.DASH_KV)]).then(([a, b]) => [...a, ...b]), []),
     env.DASH_KV ? env.DASH_KV.get('message', 'json').catch(() => null) as Promise<{ text: string; until?: string } | null> : Promise.resolve(null)
   ]);
   errors.push(...cal.errors);

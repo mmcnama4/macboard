@@ -51,7 +51,7 @@ export interface Settings {
     holidays: boolean;
     weatherAlerts: boolean;
   };
-  photos: { intervalMinutes: number };
+  photos: { intervalMinutes: number; albums?: string[] };
 }
 
 export interface CalEvent {
