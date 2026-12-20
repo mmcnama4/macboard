@@ -161,7 +161,7 @@ describe('admin config', () => {
   });
   it('validates places, zoom and time zones', () => {
     const next = applyChanges({}, { traffic: { homeAddress: '1 Main St', places: [{ label: 'Gym', destination: '2 Elm St' }], zoom: 99 } }, eff);
-    expect(next.trafficMap).toEqual({ zoom: 10, lines: 'thin' });
+    expect(next.trafficMap).toEqual({ zoom: 10, lines: 'thin', fit: true });
     expect(() => applyChanges({}, { worldClock: [{ city: 'X', tz: 'Mars/Base' }] }, eff)).toThrow(/time zone/);
   });
   it('never sends calendar links, home address or albums to a screen', () => {

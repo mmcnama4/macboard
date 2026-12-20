@@ -43,7 +43,8 @@ export interface Settings {
   people: Person[];
   calendars: CalendarConfig[];
   personRules: PersonRule[];
-  trafficMap: { zoom: number; lines?: 'thin' | 'regular' };
+  /** fit: show home and every place; otherwise centered on home at zoom. */
+  trafficMap: { zoom: number; lines?: 'thin' | 'regular'; fit?: boolean };
   /** Starting point for drive times (falls back to the HOME_ADDRESS secret). */
   homeAddress?: string;
   places: Place[];
@@ -86,7 +87,7 @@ export interface Alert { event: string; headline: string; severity: string; ends
 
 export interface MarketQuote { label: string; prefix: string; price: number; changePct: number; series: number[] }
 
-export interface Trip { label: string; minutes: number; ratio: number }
+export interface Trip { label: string; minutes: number; ratio: number; from?: { lat: number; lng: number }; to?: { lat: number; lng: number } }
 
 export interface Announcement { text: string; kind: string; priority: number }
 
@@ -102,6 +103,8 @@ export interface Dashboard {
   trips: Trip[];
   /** Drive-time lookups are skipped while the screen is asleep. */
   tripsPaused?: boolean;
+  /** Home and places, for fitting the traffic map. */
+  mapPoints?: { lat: number; lng: number }[];
   photos: string[];
   /** Browser key for the traffic map, if set. */
   mapsKey?: string;

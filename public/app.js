@@ -286,6 +286,7 @@
           styles: MAP_STYLES[document.documentElement.dataset.theme] || MAP_STYLES.light
         });
         new google.maps.TrafficLayer().setMap(gmap);
+        fitMap();
         mapState = 'ready';
         // Refresh the traffic tiles every 5 minutes.
         setInterval(() => { const z = gmap.getZoom(); gmap.setZoom(z + 0.0001); gmap.setZoom(z); }, 5 * 60 * 1000);
@@ -297,6 +298,16 @@
     sc.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(data.mapsKey)}&v=weekly&loading=async&callback=__macboardMap`;
     sc.onerror = () => { mapState = 'failed'; renderTraffic(); };
     document.head.appendChild(sc);
+  }
+
+  // Show home and every place, as tightly as the box allows (less empty lake).
+  function fitMap() {
+    const pts = data?.mapPoints || [];
+    if (!gmap || data.settings.trafficMap?.fit === false || pts.length < 2) return;
+    const b = new google.maps.LatLngBounds();
+    pts.forEach((p) => b.extend(p));
+    const pad = (data.settings.trafficMap?.lines || 'thin') === 'thin' ? 36 : 18;
+    gmap.fitBounds(b, pad);
   }
 
   function themeMap() {
@@ -331,7 +342,7 @@
     const worst = trips.slice().sort((x, y) => y.ratio - x.ratio)[0];
     $('traffic-status').innerHTML = worst && worst.ratio >= 1.4 ? `<b style="color:var(--red)">Heavy toward ${esc(worst.label)}</b>`
       : worst && worst.ratio >= 1.15 ? `<b style="color:var(--amber)">Some delays</b>` : trips.length ? `<b style="color:var(--green)">Roads clear</b>` : '';
-    if (data.mapsKey && mapState !== 'failed') loadMap();
+    if (data.mapsKey && mapState !== 'failed') { loadMap(); if (mapState === 'ready') fitMap(); }
     else $('mapbox').innerHTML = fallbackMap(trips);
     $('trips').innerHTML = trips.length
       ? trips.slice(0, 4).map((t) => `<div class="trip"><span>${esc(t.label)}</span><b style="color:var(--${tripColor(t.ratio)})">${t.minutes}<small>min</small></b></div>`).join('')

@@ -4,7 +4,7 @@ import { addDays, json, localDate } from './util';
 import { fetchCalendars, loadCalendar } from './sources/calendar';
 import { fetchAlerts, fetchWeather } from './sources/weather';
 import { fetchMarkets } from './sources/markets';
-import { fetchTrips } from './sources/traffic';
+import { fetchTrips, placePoints } from './sources/traffic';
 import { listPhotos, servePhoto, listAlbumPhotos } from './sources/photos';
 import { buildAnnouncements, upcomingBirthdays, type SchoolDay } from './announce';
 import { demoDashboard } from './demo';
@@ -203,7 +203,14 @@ async function buildDashboard(env: Env, settings: Settings, version: string, boa
     settle('alerts', fetchAlerts(settings), []),
     settle('markets', fetchMarkets(settings.markets), []),
     // Skip paid traffic lookups while the screen is asleep.
-    screenScheduledOn(settings).on ? settle('traffic', fetchTrips(settings.places, settings.homeAddress || env.HOME_ADDRESS, env.GOOGLE_MAPS_KEY, env.DASH_KV, settings.timezone), []) : Promise.resolve([]),
+    settle('traffic', (async () => {
+      const home = settings.homeAddress || env.HOME_ADDRESS;
+      // Skip paid lookups while the screen is asleep, except once if the map has no place positions yet.
+      if (screenScheduledOn(settings).on || !(await placePoints(settings.places, home, env.DASH_KV))) {
+        return fetchTrips(settings.places, home, env.GOOGLE_MAPS_KEY, env.DASH_KV, settings.timezone);
+      }
+      return [];
+    })(), []),
     settle('photos', Promise.all([listPhotos(env.PHOTOS), listAlbumPhotos(settings.photos.albums || [], env.DASH_KV)]).then(([a, b]) => [...a, ...b]), []),
     env.DASH_KV ? env.DASH_KV.get(`message:${boardId}`, 'json').catch(() => null) as Promise<{ text: string; until?: string } | null> : Promise.resolve(null)
   ]);
@@ -219,7 +226,8 @@ async function buildDashboard(env: Env, settings: Settings, version: string, boa
     birthdays: upcomingBirthdays(cal.events, settings, today),
     markets,
     trips,
-    tripsPaused: !screenScheduledOn(settings).on,
+    tripsPaused: !screenScheduledOn(settings).on && !trips.length,
+    mapPoints: (await placePoints(settings.places, settings.homeAddress || env.HOME_ADDRESS, env.DASH_KV)) || undefined,
     photos,
     announcements: buildAnnouncements({ today, settings, events: cal.events, school: (schoolData as { days: SchoolDay[] }).days, alerts, message }),
     errors

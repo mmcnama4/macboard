@@ -25,7 +25,7 @@ async function lookup(p: Place, home: string, key: string): Promise<Trip> {
     headers: {
       'content-type': 'application/json',
       'x-goog-api-key': key,
-      'x-goog-fieldmask': 'routes.duration,routes.staticDuration'
+      'x-goog-fieldmask': 'routes.duration,routes.staticDuration,routes.legs.startLocation,routes.legs.endLocation'
     },
     body: JSON.stringify({
       origin: { address: home },
@@ -39,23 +39,38 @@ async function lookup(p: Place, home: string, key: string): Promise<Trip> {
   const r = j.routes?.[0];
   const secs = parseInt(r?.duration || '0', 10);
   const base = parseInt(r?.staticDuration || r?.duration || '1', 10);
-  return { label: p.label, minutes: Math.round(secs / 60), ratio: base ? secs / base : 1 };
+  const leg = r?.legs?.[0];
+  const ll = (x: any) => (x?.latLng ? { lat: x.latLng.latitude, lng: x.latLng.longitude } : undefined);
+  return { label: p.label, minutes: Math.round(secs / 60), ratio: base ? secs / base : 1, to: ll(leg?.endLocation), from: ll(leg?.startLocation) };
 }
 
 type Stored = { at: number; sig: string; trips: Trip[] };
+export type LatLng = { lat: number; lng: number };
+
+const sigOf = (places: Place[], home: string) => home + '|' + places.map((p) => p.label + '=' + p.destination).join('|');
+
+/** Home and place coordinates from the last lookup, kept for the map even overnight. */
+export async function placePoints(places: Place[], home: string | undefined, kv: KVNamespace | undefined): Promise<LatLng[] | null> {
+  if (!home || !kv || !places.length) return null;
+  return kv.get<LatLng[]>('geo:' + hash(sigOf(places, home)), 'json').catch(() => null);
+}
 
 export async function fetchTrips(
   places: Place[], home: string | undefined, key: string | undefined,
   kv: KVNamespace | undefined, timezone: string, now = new Date()
 ): Promise<Trip[]> {
   if (!home || !key || !places.length) return [];
-  const sig = home + '|' + places.map((p) => p.label + '=' + p.destination).join('|');
+  const sig = sigOf(places, home);
   const maxAge = tripMaxAgeMinutes(now, timezone) * 60_000;
   const stored = kv ? await kv.get<Stored>('trips:' + hash(sig), 'json').catch(() => null) : null;
   if (stored && stored.sig === sig && now.getTime() - stored.at < maxAge) return stored.trips;
   try {
     const trips = await Promise.all(places.map((p) => lookup(p, home, key)));
-    if (kv) await kv.put('trips:' + hash(sig), JSON.stringify({ at: now.getTime(), sig, trips } satisfies Stored));
+    if (kv) {
+      await kv.put('trips:' + hash(sig), JSON.stringify({ at: now.getTime(), sig, trips } satisfies Stored));
+      const pts = [trips.find((t) => t.from)?.from, ...trips.map((t) => t.to)].filter((x): x is LatLng => !!x);
+      if (pts.length >= 2) await kv.put('geo:' + hash(sig), JSON.stringify(pts));
+    }
     return trips;
   } catch (e) {
     if (stored && stored.sig === sig) return stored.trips; // show the last good times rather than nothing
