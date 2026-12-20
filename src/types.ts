@@ -100,6 +100,8 @@ export interface Dashboard {
   birthdays: { name: string; date: string }[];
   markets: MarketQuote[];
   trips: Trip[];
+  /** Drive-time lookups are skipped while the screen is asleep. */
+  tripsPaused?: boolean;
   photos: string[];
   /** Browser key for the traffic map, if set. */
   mapsKey?: string;

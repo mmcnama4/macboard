@@ -335,7 +335,7 @@
     else $('mapbox').innerHTML = fallbackMap(trips);
     $('trips').innerHTML = trips.length
       ? trips.slice(0, 4).map((t) => `<div class="trip"><span>${esc(t.label)}</span><b style="color:var(--${tripColor(t.ratio)})">${t.minutes}<small>min</small></b></div>`).join('')
-      : '<div class="empty">Drive times need a Google Maps key</div>';
+      : `<div class="empty">${data.tripsPaused ? 'Drive times pause overnight' : 'No drive times right now'}</div>`;
   }
 
   // ---------- markets ----------

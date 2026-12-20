@@ -219,6 +219,7 @@ async function buildDashboard(env: Env, settings: Settings, version: string, boa
     birthdays: upcomingBirthdays(cal.events, settings, today),
     markets,
     trips,
+    tripsPaused: !screenScheduledOn(settings).on,
     photos,
     announcements: buildAnnouncements({ today, settings, events: cal.events, school: (schoolData as { days: SchoolDay[] }).days, alerts, message }),
     errors
