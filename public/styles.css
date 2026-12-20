@@ -105,7 +105,7 @@ svg { display: block; }
 .ev .tm { width: 62px; text-align: right; color: var(--p-fg); }
 .ev .tm b { display: block; font-size: 18px; font-weight: 800; }
 .ev .tm span { font-size: 12px; font-weight: 700; }
-.ev .tm .ad { font-size: 13px; font-weight: 800; }
+.ev .tm .ad { display: block; font-size: 18px; font-weight: 800; line-height: 1.1; }
 .ev .stripe { width: 4px; align-self: stretch; border-radius: 2px; background: var(--p-dot); }
 .ev .ti { flex: 1; display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 17px; font-weight: 700; line-height: 1.25; }
 .ev .ti .ic { color: var(--p-fg); flex: none; }
