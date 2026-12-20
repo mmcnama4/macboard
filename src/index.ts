@@ -222,7 +222,7 @@ async function buildDashboard(env: Env, settings: Settings, version: string, boa
     settings,
     weather,
     alerts,
-    events: cal.events.filter((e) => e.date <= addDays(sunday, 7)),
+    events: cal.events.filter((e) => e.date <= addDays(sunday, 14)), // up to next week (5-day views on weekends)
     birthdays: upcomingBirthdays(cal.events, settings, today),
     markets,
     trips,

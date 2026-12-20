@@ -211,11 +211,17 @@
       ${tmr ? `<div class="tmr-h">Tomorrow</div>${tmr}` : ''}`;
 
     // Week
+    // Which days: full week (Sun-Sat), weekdays (Mon-Fri; next week's on weekends), or today + 4.
     const dow = new Date(today + 'T00:00:00Z').getUTCDay();
-    const sunday = addDays(today, -dow);
+    const view = data.settings.weekView || 'week';
+    const first = view === 'next5' ? today
+      : view === 'weekdays' ? addDays(today, dow === 0 ? 1 : dow === 6 ? 2 : 1 - dow)
+      : addDays(today, -dow);
+    const count = view === 'week' ? 7 : 5;
+    $('week').style.gridTemplateColumns = `repeat(${count}, minmax(0, 1fr))`;
     let week = '';
-    for (let i = 0; i < 7; i++) {
-      const d = addDays(sunday, i);
+    for (let i = 0; i < count; i++) {
+      const d = addDays(first, i);
       const items = data.events.filter((e) => covers(e, d)).map((e) => {
         const tp = timeParts(e);
         return `<div class="wi ${colorClass(e, P)}"><div class="wt">${tp ? tp.t : 'All day'}${iconHtml(e, 13)}</div><div class="wn">${esc(e.title)}</div></div>`;
