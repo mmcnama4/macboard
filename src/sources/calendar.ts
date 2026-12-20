@@ -128,5 +128,13 @@ export async function fetchCalendars(
       return [];
     }
   }));
-  return { events: results.flat().sort(compareEvents), errors };
+  // The same event often sits on two calendars (an invite plus the family copy): show it once.
+  const seen = new Set<string>();
+  const events = results.flat().sort(compareEvents).filter((e) => {
+    const k = `${e.title.trim().toLowerCase()}|${e.start || e.date}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  return { events, errors };
 }
