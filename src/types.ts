@@ -46,6 +46,8 @@ export interface Settings {
   /** fit: show home and every place; otherwise centered on home at zoom. */
   /** Week grid: Sun-Sat, Mon-Fri, or today and the next 4 days. */
   weekView?: 'week' | 'weekdays' | 'next5';
+  /** Week grid style: stacked list, or a time grid where block height shows length. */
+  weekStyle?: 'list' | 'timeline';
   trafficMap: { zoom: number; lines?: 'thin' | 'regular'; fit?: boolean };
   /** Starting point for drive times (falls back to the HOME_ADDRESS secret). */
   homeAddress?: string;

@@ -96,6 +96,91 @@
     return { t, ap };
   }
 
+
+  // ---------- week as a time grid (like Google Calendar) ----------
+  const partsFmt = new Map();
+  function localParts(iso) {
+    const zone = tz();
+    if (!partsFmt.has(zone)) partsFmt.set(zone, new Intl.DateTimeFormat('en-CA', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }));
+    const p = Object.fromEntries(partsFmt.get(zone).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+    return { date: `${p.year}-${p.month}-${p.day}`, mins: (+p.hour % 24) * 60 + +p.minute };
+  }
+
+  /** Google-style overlap: events that overlap share a group; each gets a column, later ones cascade on top. */
+  function layoutDay(items) {
+    items.sort((a, b) => a.s - b.s || b.e - a.e);
+    const groups = [];
+    let cur = null;
+    for (const it of items) {
+      if (!cur || it.s >= cur.end) { cur = { end: it.e, items: [] }; groups.push(cur); }
+      cur.end = Math.max(cur.end, it.e);
+      cur.items.push(it);
+    }
+    for (const g of groups) {
+      const colEnds = [];
+      for (const it of g.items) {
+        let c = colEnds.findIndex((end) => end <= it.s);
+        if (c < 0) { c = colEnds.length; colEnds.push(0); }
+        colEnds[c] = it.e;
+        it.col = c;
+      }
+      const n = colEnds.length;
+      for (const it of g.items) {
+        it.left = (it.col / n) * 100;
+        it.width = it.col === n - 1 ? 100 - it.left : Math.min(100 - it.left, (1.7 / n) * 100);
+      }
+    }
+    return items;
+  }
+
+  function timelineHtml(days, today, P, dayHead) {
+    const covers = (e, d) => e.date <= d && e.endDate >= d;
+    // Timed pieces per day (events crossing midnight are split).
+    const perDay = days.map((d) => data.events.filter((e) => !e.allDay && e.start && covers(e, d)).map((e) => {
+      const a = localParts(e.start), b = localParts(e.end || e.start);
+      const s = a.date === d ? a.mins : 0;
+      let en = b.date === d ? b.mins : 1440;
+      if (en <= s) en = Math.min(1440, s + 30);
+      return { s, e: en, ev: e };
+    }));
+    const allDay = days.map((d) => data.events.filter((e) => (e.allDay || !e.start) && covers(e, d)));
+    // Hours shown: at least 7 AM to 9 PM, widened to fit the events.
+    const all = perDay.flat();
+    const lo = Math.min(7 * 60, ...all.map((x) => Math.floor(x.s / 60) * 60));
+    const hi = Math.max(21 * 60, ...all.map((x) => Math.ceil(x.e / 60) * 60));
+    const span = hi - lo;
+    const pct = (m) => ((m - lo) / span) * 100;
+    const adRows = Math.min(3, Math.max(0, ...allDay.map((a) => a.length)));
+    const adH = adRows ? adRows * 24 + 4 : 0;
+    const hours = [];
+    for (let m = lo; m <= hi; m += 60) hours.push(m);
+    const hourLines = hours.map((m) => `<div class="hl" style="top:${pct(m)}%"></div>`).join('');
+    const label = (m) => { const h = (m / 60) % 24; return h === 0 ? '12a' : h < 12 ? h + 'a' : h === 12 ? '12p' : (h - 12) + 'p'; };
+
+    const gutter = `<div class="tcol wcol gutter"><div class="wh"><span>&nbsp;</span><b>&nbsp;</b></div><div class="adrow" style="height:${adH}px"></div>
+      <div class="tbody">${hours.slice(0, -1).map((m) => `<div class="hlab" style="top:${pct(m)}%">${label(m)}</div>`).join('')}</div></div>`;
+
+    const nowP = localParts(new Date().toISOString());
+    const cols = days.map((d, i) => {
+      const ad = allDay[i];
+      const adHtml = ad.slice(0, adRows).map((e) => `<div class="ad ${colorClass(e, P)}">${esc(e.title)}</div>`).join('')
+        + (ad.length > adRows ? `<div class="admore">+${ad.length - adRows}</div>` : '');
+      const blocks = layoutDay(perDay[i]).map((it) => {
+        const top = pct(it.s), h = Math.max(pct(it.e) - top, 100 * 20 / span);
+        const tp = timeParts(it.ev);
+        const short = (it.e - it.s) < 50;
+        return `<div class="tb ${colorClass(it.ev, P)} ${short ? 'short' : ''}" style="top:${top}%;height:${h}%;left:${it.left}%;width:${it.width}%;z-index:${2 + it.col}">
+          ${short
+            ? `<span class="tn">${esc(it.ev.title)}</span><span class="tt">${tp ? tp.t : ''}</span>`
+            : `<span class="tt">${tp ? tp.t : ''}${iconHtml(it.ev, 11)}</span><span class="tn">${esc(it.ev.title)}</span>`}</div>`;
+      }).join('');
+      const nowLine = d === today && nowP.date === d && nowP.mins >= lo && nowP.mins <= hi ? `<div class="now" style="top:${pct(nowP.mins)}%"></div>` : '';
+      return `<div class="tcol wcol ${d === today ? 'today' : ''}">${dayHead(d)}<div class="adrow" style="height:${adH}px">${adHtml}</div>
+        <div class="tbody">${hourLines}${blocks}${nowLine}</div></div>`;
+    }).join('');
+    return gutter + cols;
+  }
+
   // ---------- night mode ----------
   function applyTheme() {
     const now = wall(new Date(), tz());
@@ -218,18 +303,24 @@
       : view === 'weekdays' ? addDays(today, dow === 0 ? 1 : dow === 6 ? 2 : 1 - dow)
       : addDays(today, -dow);
     const count = view === 'week' ? 7 : 5;
-    $('week').style.gridTemplateColumns = `repeat(${count}, minmax(0, 1fr))`;
-    let week = '';
-    for (let i = 0; i < count; i++) {
-      const d = addDays(first, i);
-      const items = data.events.filter((e) => covers(e, d)).map((e) => {
-        const tp = timeParts(e);
-        return `<div class="wi ${colorClass(e, P)}"><div class="wt">${tp ? tp.t : 'All day'}${iconHtml(e, 13)}</div><div class="wn">${esc(e.title)}</div></div>`;
+    const days = Array.from({ length: count }, (_, i) => addDays(first, i));
+    const dayHead = (d) => `<div class="wh"><span>${new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'))}</span><b>${Number(d.slice(8))}</b></div>`;
+    const weekEl = $('week');
+    if (data.settings.weekStyle === 'timeline') {
+      weekEl.classList.add('timeline');
+      weekEl.style.gridTemplateColumns = `30px repeat(${count}, minmax(0, 1fr))`;
+      weekEl.innerHTML = timelineHtml(days, today, P, dayHead);
+    } else {
+      weekEl.classList.remove('timeline');
+      weekEl.style.gridTemplateColumns = `repeat(${count}, minmax(0, 1fr))`;
+      weekEl.innerHTML = days.map((d) => {
+        const items = data.events.filter((e) => covers(e, d)).map((e) => {
+          const tp = timeParts(e);
+          return `<div class="wi ${colorClass(e, P)}"><div class="wt">${tp ? tp.t : 'All day'}${iconHtml(e, 13)}</div><div class="wn">${esc(e.title)}</div></div>`;
+        }).join('');
+        return `<div class="wcol ${d === today ? 'today' : ''}">${dayHead(d)}${items}</div>`;
       }).join('');
-      const name = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
-      week += `<div class="wcol ${d === today ? 'today' : ''}"><div class="wh"><span>${name}</span><b>${Number(d.slice(8))}</b></div>${items}</div>`;
     }
-    $('week').innerHTML = week;
 
     // Key
     const people = data.settings.people.map((p) => `<span class="c-${p.color}"><i></i>${esc(p.name)}</span>`).join('');

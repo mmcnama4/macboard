@@ -136,6 +136,11 @@ export function applyChanges(current: Override, body: Record<string, any>, effec
     next.weekView = body.weekView;
   }
 
+  if (body.weekStyle !== undefined) {
+    if (!['list', 'timeline'].includes(body.weekStyle)) fail('Unknown week style');
+    next.weekStyle = body.weekStyle;
+  }
+
   if (body.photos) {
     const ph = body.photos;
     const albums = (Array.isArray(ph.albums) ? ph.albums : []).map((u: unknown) => String(u).trim()).filter(Boolean);

@@ -228,6 +228,9 @@
       <div class="top"><p class="h">Calendars</p><span class="step">Middle</span></div>
       <div><label class="k">Week grid shows</label>
         <div class="seg" id="weekView">${[['week', 'Sun–Sat (7)'], ['weekdays', 'Mon–Fri (5)'], ['next5', 'Next 5 days']].map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${(D.weekView || 'week') === v}">${t}</button>`).join('')}</div></div>
+      <div><label class="k">Week style</label>
+        <div class="seg" id="weekStyle">${[['list', 'List'], ['timeline', 'Time grid']].map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${(D.weekStyle || 'list') === v}">${t}</button>`).join('')}</div>
+        <p class="note" style="margin-top:6px">Time grid places events at their times, sized by length, like Google Calendar.</p></div>
       <p class="note">Tap a person to see and change their calendars.</p>
       <div class="people">${chips}</div>
       ${openPerson ? personEditor() : ''}
@@ -361,6 +364,7 @@
     const act = b.dataset.act;
     try {
       if (b.closest('#power')) { await api(`boards/${boardId}/power`, 'POST', { mode: b.dataset.mode }); toast('Saved. Takes up to 2 minutes'); return load(); }
+      if (b.closest('#weekStyle')) return save({ weekStyle: b.dataset.v }, 'Saved. The screen updates within 5 minutes');
       if (b.closest('#weekView')) return save({ weekView: b.dataset.v }, 'Saved. The screen updates within 5 minutes');
       if (b.closest('#night') || b.closest('#zoom') || b.closest('#lines')) { b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); if (b.dataset.z) { collect(); if (b.dataset.z === 'fit') D.trafficMap.fit = true; else { D.trafficMap.fit = false; D.trafficMap.zoom = +b.dataset.z; } } if (b.closest('#lines')) { collect(); D.trafficMap.lines = b.dataset.v; } return; }
       if (b.dataset.src) { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); return save({ announcements: { [b.dataset.src]: on } }); }

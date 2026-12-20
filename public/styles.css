@@ -160,3 +160,23 @@ svg { display: block; }
 .mq em { font-style: normal; font-size: 13px; font-weight: 700; }
 .markets svg { flex: 1; min-width: 0; height: 44px; }
 .up { color: var(--green); } .down { color: var(--red); }
+
+/* Week as a time grid */
+.week.timeline { gap: 4px; }
+.week.timeline .tcol { display: flex; flex-direction: column; gap: 4px; padding: 8px 3px 6px; min-width: 0; }
+.week.timeline .gutter { background: none !important; padding-left: 0; padding-right: 0; overflow: visible; }
+.week.timeline .adrow { display: flex; flex-direction: column; gap: 2px; flex: none; overflow: hidden; }
+.week.timeline .ad { background: var(--p-bg); border-left: 3px solid var(--p-dot); border-radius: 5px; padding: 2px 4px; font-size: 11px; font-weight: 700; color: var(--event-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 22px; line-height: 18px; }
+.week.timeline .admore { font-size: 10px; font-weight: 700; color: var(--mute); padding-left: 4px; }
+.week.timeline .tbody { position: relative; flex: 1; min-height: 0; }
+.week.timeline .hl { position: absolute; left: 0; right: 0; border-top: 1px solid var(--rule); }
+.week.timeline .hlab { position: absolute; right: 2px; transform: translateY(-50%); font-size: 10px; font-weight: 700; color: var(--mute); }
+.week.timeline .hlab:first-child { transform: none; }
+.week.timeline .tb { position: absolute; box-sizing: border-box; background: var(--p-bg); border-left: 3px solid var(--p-dot); border-radius: 5px; padding: 2px 4px; overflow: hidden; box-shadow: 0 0 0 1px var(--card); display: flex; flex-direction: column; }
+.week.timeline .tb .tt { display: flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 800; color: var(--p-fg); line-height: 1.2; }
+.week.timeline .tb .tn { font-size: 11px; font-weight: 600; line-height: 1.2; color: var(--event-text); overflow-wrap: break-word; hyphens: auto; }
+.week.timeline .tb.short { flex-direction: row; gap: 3px; align-items: baseline; white-space: nowrap; }
+.week.timeline .tb.short .tn { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.week.timeline .tb.short .tt { font-weight: 700; opacity: .8; flex: none; }
+.week.timeline .now { position: absolute; left: -3px; right: 0; border-top: 2px solid var(--red); z-index: 20; }
+.week.timeline .now::before { content: ''; position: absolute; left: -2px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
