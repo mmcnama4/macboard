@@ -6,7 +6,7 @@ The McNamara family wall dashboard, served at **dash.mcnamaras.net** and shown f
 - **Weather**: today in detail plus 7 days, from Open-Meteo (free, no key)
 - **Calendar**: today's agenda, tomorrow, the week, color-coded by person, with icons for Precision Colors and No Cold Feet events
 - **Birthdays** strip and automatic **heads-up messages** (family all-day events, birthdays, District 27 days off, holidays, NWS weather alerts)
-- **Traffic**: live drive times to the Loop, O'Hare, the office and the parents (Google Routes API)
+- **Traffic**: live Google traffic map styled to match the theme, plus drive times to the Loop, O'Hare, the office and the parents (Google Routes API)
 - **Markets**: BTC and the S&P 500 over 30 days
 - **Photo album** from a Cloudflare R2 bucket
 - **Night mode** from sunset (or 8 PM) to sunrise, and a screen **sleep schedule** the Pi follows
@@ -45,7 +45,8 @@ npx wrangler kv namespace create DASH_KV     # paste the printed id into wrangle
 npx wrangler secret put DASH_TOKEN           # any long random string, e.g. from: openssl rand -hex 24
 npx wrangler secret put CALENDAR_URLS        # see below
 npx wrangler secret put HOME_ADDRESS         # street address, start point for drive times
-npx wrangler secret put GOOGLE_MAPS_KEY      # optional; drive times are hidden without it
+npx wrangler secret put GOOGLE_MAPS_KEY      # optional; Routes API key for drive times
+npx wrangler secret put GOOGLE_MAPS_BROWSER_KEY  # optional; Maps JavaScript API key for the live traffic map
 
 npm run deploy
 ```
@@ -74,6 +75,10 @@ Changes to a calendar usually show up within a few minutes.
 ### Google Maps key (drive times)
 
 Google Cloud Console → create a project → enable **Routes API** → create an API key restricted to the Routes API. Drive times refresh every 10 minutes and only while the screen is awake (about 4 routes x 6 per hour x 16.5 hours a day). Check current Routes API pricing and set a budget alert.
+
+### Traffic map
+
+The map uses the Maps JavaScript API with the traffic layer, styled like the old DAKboard widget (and a matching dark style at night). Center and zoom are `trafficMap` in `settings.json`. The browser key is sent to the page, so restrict it in Google Cloud to the `dash.mcnamaras.net/*` referrer. Without a key, a simple drawn map is shown instead.
 
 ### Photos
 

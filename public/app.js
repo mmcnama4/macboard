@@ -98,7 +98,11 @@
     const start = data?.settings.schedule.nightStart === '8pm' ? 20 * 60 : sunset;
     const forced = new URLSearchParams(location.search).get('theme');
     const dark = forced ? forced === 'dark' : (mins >= start || mins < sunrise);
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    const theme = dark ? 'dark' : 'light';
+    if (document.documentElement.dataset.theme !== theme) {
+      document.documentElement.dataset.theme = theme;
+      themeMap();
+    }
   }
 
   // ---------- clock + world ----------
@@ -223,17 +227,80 @@
 
   // ---------- traffic ----------
   const tripColor = (r) => (r < 1.15 ? 'green' : r < 1.4 ? 'amber' : 'red');
-  function renderTraffic() {
-    const trips = data.trips || [];
+
+  // Day style is the one from the old DAKboard widget; night mirrors it in the dark palette.
+  const st = (featureType, elementType, color, extra) => ({ ...(featureType && { featureType }), ...(elementType && { elementType }), stylers: [color ? { color } : extra] });
+  const MAP_STYLES = {
+    light: [
+      st(null, 'geometry', '#f5f5f5'), st(null, 'labels.icon', null, { visibility: 'off' }),
+      st(null, 'labels.text.fill', '#616161'), st(null, 'labels.text.stroke', '#f5f5f5'),
+      st('administrative.land_parcel', 'labels.text.fill', '#bdbdbd'),
+      st('poi', 'geometry', '#eeeeee'), st('poi', 'labels.text.fill', '#757575'),
+      st('poi.park', 'geometry', '#e5e5e5'), st('poi.park', 'labels.text.fill', '#9e9e9e'),
+      st('road', 'geometry', '#ffffff'), st('road.arterial', 'labels.text.fill', '#757575'),
+      st('road.highway', 'geometry', '#dadada'), st('road.highway', 'labels.text.fill', '#616161'),
+      st('road.local', 'labels.text.fill', '#9e9e9e'),
+      st('transit.line', 'geometry', '#e5e5e5'), st('transit.station', 'geometry', '#eeeeee'),
+      st('water', 'geometry', '#c9c9c9'), st('water', 'labels.text.fill', '#9e9e9e')
+    ],
+    dark: [
+      st(null, 'geometry', '#10141c'), st(null, 'labels.icon', null, { visibility: 'off' }),
+      st(null, 'labels.text.fill', '#8a92a2'), st(null, 'labels.text.stroke', '#10141c'),
+      st('administrative.land_parcel', 'labels.text.fill', '#4b5563'),
+      st('poi', 'geometry', '#141923'), st('poi', 'labels.text.fill', '#6b7280'),
+      st('poi.park', 'geometry', '#131a1f'), st('poi.park', 'labels.text.fill', '#4b5563'),
+      st('road', 'geometry', '#1f2532'), st('road.arterial', 'labels.text.fill', '#6b7280'),
+      st('road.highway', 'geometry', '#2a3242'), st('road.highway', 'labels.text.fill', '#8a92a2'),
+      st('road.local', 'labels.text.fill', '#4b5563'),
+      st('transit.line', 'geometry', '#1a1f2b'), st('transit.station', 'geometry', '#141923'),
+      st('water', 'geometry', '#0e1c30'), st('water', 'labels.text.fill', '#6b8bb5')
+    ]
+  };
+  let gmap = null;
+  let mapState = 'none'; // none | loading | ready | failed
+
+  function loadMap() {
+    if (mapState !== 'none' || !data?.mapsKey) return;
+    mapState = 'loading';
+    window.__macboardMap = () => {
+      try {
+        const c = data.settings.trafficMap || { lat: 42.05, lng: -87.936245, zoom: 10 };
+        const el = document.createElement('div');
+        el.className = 'gmap';
+        $('mapbox').innerHTML = '';
+        $('mapbox').appendChild(el);
+        gmap = new google.maps.Map(el, {
+          center: { lat: c.lat, lng: c.lng }, zoom: c.zoom,
+          disableDefaultUI: true, gestureHandling: 'none', keyboardShortcuts: false, clickableIcons: false,
+          backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--map-bg').trim(),
+          styles: MAP_STYLES[document.documentElement.dataset.theme] || MAP_STYLES.light
+        });
+        new google.maps.TrafficLayer().setMap(gmap);
+        mapState = 'ready';
+        // Refresh the traffic tiles every 5 minutes.
+        setInterval(() => { const z = gmap.getZoom(); gmap.setZoom(z + 0.0001); gmap.setZoom(z); }, 5 * 60 * 1000);
+      } catch (e) { mapState = 'failed'; console.error('map', e); renderTraffic(); }
+    };
+    window.gm_authFailure = () => { mapState = 'failed'; gmap = null; renderTraffic(); };
+    const sc = document.createElement('script');
+    sc.async = true;
+    sc.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(data.mapsKey)}&v=weekly&loading=async&callback=__macboardMap`;
+    sc.onerror = () => { mapState = 'failed'; renderTraffic(); };
+    document.head.appendChild(sc);
+  }
+
+  function themeMap() {
+    if (gmap) gmap.setOptions({ styles: MAP_STYLES[document.documentElement.dataset.theme] || MAP_STYLES.light });
+  }
+
+  function fallbackMap(trips) {
     const a = trips[0], b = trips[1];
     const lineA = a ? `var(--line-${tripColor(a.ratio)})` : 'var(--line-green)';
     const lineB = b ? `var(--line-${tripColor(b.ratio)})` : 'var(--line-green)';
-    const worst = trips.slice().sort((x, y) => y.ratio - x.ratio)[0];
-    const status = worst && worst.ratio >= 1.4 ? `<b style="color:var(--red)">Heavy toward ${esc(worst.label)}</b>`
-      : worst && worst.ratio >= 1.15 ? `<b style="color:var(--amber)">Some delays</b>` : trips.length ? `<b style="color:var(--green)">Roads clear</b>` : '';
     const label = (x, y, t, fill = 'var(--map-label)', size = 9, weight = 400) =>
       `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}" font-family="Plus Jakarta Sans, sans-serif">${t}</text>`;
-    const map = `<svg class="map" viewBox="0 0 240 210" role="img" aria-label="Traffic near home">
+    return `<svg class="map" viewBox="0 0 240 210" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Traffic near home">
+      <rect width="240" height="210" fill="var(--map-bg)"/>
       <rect x="200" y="0" width="40" height="210" fill="var(--map-lake)"/>
       <path d="M0 44H200M0 104H200M0 164H200" stroke="var(--map-road)" stroke-width="5"/>
       <path d="M196 0C192 80 190 140 185 210" stroke="var(--map-road)" stroke-width="5" fill="none"/>
@@ -247,10 +314,18 @@
       ${label(4, 60, 'Lake Cook')}${label(4, 120, 'Dundee')}${label(4, 180, 'Willow')}
       ${label(84, 202, 'I-294')}${label(168, 150, 'I-94')}${label(204, 80, 'Lake', 'var(--lake-label)')}
     </svg>`;
-    const tiles = trips.length
+  }
+
+  function renderTraffic() {
+    const trips = data.trips || [];
+    const worst = trips.slice().sort((x, y) => y.ratio - x.ratio)[0];
+    $('traffic-status').innerHTML = worst && worst.ratio >= 1.4 ? `<b style="color:var(--red)">Heavy toward ${esc(worst.label)}</b>`
+      : worst && worst.ratio >= 1.15 ? `<b style="color:var(--amber)">Some delays</b>` : trips.length ? `<b style="color:var(--green)">Roads clear</b>` : '';
+    if (data.mapsKey && mapState !== 'failed') loadMap();
+    else $('mapbox').innerHTML = fallbackMap(trips);
+    $('trips').innerHTML = trips.length
       ? trips.slice(0, 4).map((t) => `<div class="trip"><span>${esc(t.label)}</span><b style="color:var(--${tripColor(t.ratio)})">${t.minutes}<small>min</small></b></div>`).join('')
       : '<div class="empty">Drive times need a Google Maps key</div>';
-    $('traffic').innerHTML = `<div class="th"><span class="label">Traffic</span>${status}</div><div class="tb">${map}<div class="trips">${tiles}</div></div>`;
   }
 
   // ---------- markets ----------

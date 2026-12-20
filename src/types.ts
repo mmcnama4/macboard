@@ -10,8 +10,10 @@ export interface Env {
   CALENDAR_URLS?: string;
   /** Home street address, the starting point for drive times. */
   HOME_ADDRESS?: string;
-  /** Google Maps Platform key with the Routes API enabled. */
+  /** Google Maps Platform key with the Routes API enabled (server side, drive times). */
   GOOGLE_MAPS_KEY?: string;
+  /** Google Maps JavaScript API key for the live traffic map (sent to the page; restrict it to dash.mcnamaras.net). */
+  GOOGLE_MAPS_BROWSER_KEY?: string;
 }
 
 export interface Person { id: string; name: string; initials: string; color: string }
@@ -35,6 +37,7 @@ export interface Settings {
   people: Person[];
   calendars: CalendarConfig[];
   personRules: PersonRule[];
+  trafficMap: { lat: number; lng: number; zoom: number };
   places: Place[];
   markets: Market[];
   schedule: { nightStart: 'sunset' | '8pm'; sleep: string; wake: string };
@@ -90,6 +93,8 @@ export interface Dashboard {
   markets: MarketQuote[];
   trips: Trip[];
   photos: string[];
+  /** Browser key for the traffic map, if set. */
+  mapsKey?: string;
   announcements: Announcement[];
   errors: string[];
 }

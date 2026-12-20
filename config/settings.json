@@ -38,6 +38,8 @@
     { "pattern": "\\bkids\\b", "people": ["jake", "emma"] }
   ],
 
+  "trafficMap": { "lat": 42.05, "lng": -87.936245, "zoom": 10 },
+
   "places": [
     { "label": "The Loop", "destination": "Chicago Loop, Chicago, IL" },
     { "label": "O’Hare", "destination": "O'Hare International Airport, Chicago, IL" },

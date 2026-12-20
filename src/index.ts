@@ -41,8 +41,9 @@ export default {
     const version = env.CF_VERSION?.id || 'dev';
 
     if (url.pathname === '/api/dashboard') {
-      if (env.DEMO === '1') return json(demoDashboard(settings, version));
-      return json(await buildDashboard(env, settings, version));
+      const dash = env.DEMO === '1' ? demoDashboard(settings, version) : await buildDashboard(env, settings, version);
+      dash.mapsKey = env.GOOGLE_MAPS_BROWSER_KEY || undefined;
+      return json(dash);
     }
 
     // The Pi asks this every few minutes to decide whether the screen should be on.
