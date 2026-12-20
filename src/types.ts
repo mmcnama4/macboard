@@ -39,7 +39,9 @@ export interface Settings {
   people: Person[];
   calendars: CalendarConfig[];
   personRules: PersonRule[];
-  trafficMap: { lat: number; lng: number; zoom: number };
+  trafficMap: { zoom: number };
+  /** Starting point for drive times (falls back to the HOME_ADDRESS secret). */
+  homeAddress?: string;
   places: Place[];
   markets: Market[];
   schedule: { nightStart: 'sunset' | '8pm'; sleep: string; wake: string };

@@ -9,200 +9,426 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; background: #F1F2F5; color: #111827; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
-  main { max-width: 560px; margin: 0 auto; padding: 18px 16px 48px; display: flex; flex-direction: column; gap: 12px; }
-  header { display: flex; justify-content: space-between; align-items: center; padding: 4px 4px 6px; }
-  header small { display: block; font-size: 12px; font-weight: 600; color: #6B7280; }
+  body { margin: 0; background: #F1F2F5; color: #111827; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+  main { max-width: 560px; margin: 0 auto; padding: 18px 16px 64px; display: flex; flex-direction: column; gap: 12px; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 4px 4px 2px; }
   h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.5px; }
   .who { font-size: 12px; font-weight: 600; color: #4B5563; text-align: right; }
-  .card { background: #fff; border: 1px solid #E5E7EB; border-radius: 20px; padding: 14px; }
-  .h { font-size: 13px; font-weight: 800; color: #6B7280; letter-spacing: 1px; text-transform: uppercase; margin: 0 0 10px; }
-  .row { display: flex; align-items: center; gap: 10px; }
-  .screen { border-top: 1px solid #F0F1F4; padding: 12px 0; display: flex; flex-direction: column; gap: 10px; }
-  .screen:first-of-type { border-top: 0; padding-top: 0; }
-  .name { font-size: 17px; font-weight: 800; flex: 1; }
-  .meta { font-size: 13px; color: #4B5563; }
-  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 6px; }
-  .link { font: 12px ui-monospace, Menlo, monospace; color: #374151; background: #F5F6F8; border-radius: 10px; padding: 8px 10px; word-break: break-all; }
-  button, .btn { height: 44px; padding: 0 14px; border: 1px solid #E5E7EB; background: #fff; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 700; color: #111827; cursor: pointer; }
+
+  /* screen tabs */
+  .tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px; scrollbar-width: none; }
+  .tabs button { flex: none; height: 40px; border-radius: 999px; padding: 0 16px; border: 1px solid #E5E7EB; background: #fff; font-size: 14px; }
+  .tabs button[aria-selected="true"] { background: #111827; border-color: #111827; color: #fff; }
+  .tabs .add { color: #1D4ED8; border-style: dashed; }
+
+  .card { background: #fff; border: 1px solid #E5E7EB; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .card > .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .h { font-size: 13px; font-weight: 800; color: #6B7280; letter-spacing: 1px; text-transform: uppercase; margin: 0; }
+  .step { font-size: 11px; font-weight: 700; color: #9CA3AF; }
+  .order { font-size: 12px; color: #6B7280; text-align: center; margin: 4px 0 -4px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .grow { flex: 1; min-width: 0; }
+  .sub { font-size: 14px; font-weight: 800; margin: 4px 0 -4px; }
+  .note { font-size: 13px; color: #6B7280; line-height: 1.45; margin: 0; }
+  hr { border: 0; border-top: 1px solid #F0F1F4; margin: 2px 0; width: 100%; }
+
+  button { white-space: nowrap; height: 44px; padding: 0 14px; border: 1px solid #E5E7EB; background: #fff; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 700; color: #111827; cursor: pointer; }
   button.primary { background: #1D4ED8; border-color: #1D4ED8; color: #fff; }
   button.danger { color: #B91C1C; }
-  button.small { height: 36px; font-size: 13px; padding: 0 10px; }
-  .seg { display: inline-flex; background: #F1F2F5; border-radius: 12px; padding: 3px; }
+  button.ghost { border-color: transparent; background: transparent; color: #1D4ED8; padding: 0 6px; }
+  button.icon { width: 40px; height: 40px; padding: 0; display: inline-grid; place-items: center; flex: none; }
+  button.icon svg { width: 18px; height: 18px; }
+  button:disabled { opacity: .5; }
+  .seg { display: inline-flex; background: #F1F2F5; border-radius: 12px; padding: 3px; flex: none; }
   .seg button { height: 34px; border: 0; background: transparent; border-radius: 9px; font-size: 13px; padding: 0 12px; }
   .seg button[aria-pressed="true"] { background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
-  input[type=text], input[type=time], input[type=date] { height: 44px; border: 1px solid #D1D5DB; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; background: #F9FAFB; color: #111827; width: 100%; }
+
+  input, textarea, select { height: 44px; border: 1px solid #D1D5DB; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; background: #F9FAFB; color: #111827; width: 100%; min-width: 0; }
+  textarea { height: auto; padding: 10px 12px; resize: vertical; font-size: 14px; }
   label.k { font-size: 12px; font-weight: 700; color: #6B7280; display: block; margin-bottom: 4px; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* screen card */
+  .title { font-size: 20px; font-weight: 800; }
+  .status { font-size: 13px; color: #4B5563; display: flex; align-items: center; gap: 6px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+  .url { display: flex; align-items: center; background: #F5F6F8; border-radius: 12px; padding: 2px 2px 2px 12px; }
+  .url code { flex: 1; min-width: 0; font: 12.5px ui-monospace, Menlo, monospace; color: #374151; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .url button.icon { border: 0; background: transparent; }
+
+  /* lists */
+  .item { display: flex; align-items: center; gap: 8px; }
+  .item .lbl { flex: 1; min-width: 0; }
+  .item .lbl b { display: block; font-size: 15px; } .item .lbl span { font-size: 12px; color: #6B7280; }
+  .stack { display: flex; flex-direction: column; gap: 8px; }
+  .place { display: grid; grid-template-columns: 110px 1fr 40px; gap: 8px; align-items: center; }
+
+  .search { position: relative; }
+  .results { position: absolute; z-index: 5; left: 0; right: 0; top: 48px; background: #fff; border: 1px solid #E5E7EB; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.08); overflow: hidden; }
+  .results button { display: block; width: 100%; height: auto; text-align: left; border: 0; border-radius: 0; padding: 10px 12px; font-weight: 600; }
+  .results button span { display: block; font-size: 12px; font-weight: 500; color: #6B7280; }
+  .results button:hover, .results button:focus { background: #F5F6F8; }
+
+  /* people */
+  .people { display: flex; flex-wrap: wrap; gap: 8px; }
+  .person { height: 40px; border-radius: 999px; padding: 0 14px 0 10px; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+  .person small { font-size: 12px; color: #6B7280; font-weight: 600; }
+  .person[aria-expanded="true"] { border-color: #111827; box-shadow: inset 0 0 0 1px #111827; }
+  .editor { background: #F8F9FB; border: 1px solid #ECEEF2; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .swatches { display: flex; gap: 8px; }
+  .swatch { width: 32px; height: 32px; border-radius: 50%; padding: 0; border: 2px solid transparent; }
+  .swatch[aria-pressed="true"] { border-color: #111827; box-shadow: inset 0 0 0 2px #fff; }
+  .cal { background: #fff; border: 1px solid #E5E7EB; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .chk { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #374151; }
+  .chk input { width: 18px; height: 18px; }
+
   .toggle { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #F0F1F4; }
-  .toggle:first-of-type { border-top: 0; }
+  .toggle:first-child { border-top: 0; }
   .toggle div { flex: 1; } .toggle b { display: block; font-size: 15px; } .toggle span { font-size: 12px; color: #6B7280; }
-  .sw { width: 48px; height: 28px; border: 0; border-radius: 999px; background: #D1D5DB; padding: 3px; display: flex; justify-content: flex-start; }
+  .sw { width: 48px; height: 28px; border: 0; border-radius: 999px; background: #D1D5DB; padding: 3px; display: flex; justify-content: flex-start; flex: none; }
   .sw[aria-pressed="true"] { background: #16A34A; justify-content: flex-end; }
   .sw i { width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
-  .note { font-size: 13px; color: #4B5563; line-height: 1.45; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #F1F2F5; }
-  #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #111827; color: #fff; font-size: 14px; font-weight: 600; padding: 10px 16px; border-radius: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  details summary { font-size: 14px; font-weight: 700; color: #1D4ED8; cursor: pointer; list-style: none; }
+  details summary::-webkit-details-marker { display: none; }
+  details[open] summary { margin-bottom: 6px; }
+
+  #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #111827; color: #fff; font-size: 14px; font-weight: 600; padding: 10px 16px; border-radius: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; text-align: center; }
   #toast.on { opacity: 1; }
 </style>
 </head>
 <body>
 <main>
   <header>
-    <div><small>dash.mcnamaras.net</small><h1>macboard</h1></div>
+    <h1>macboard</h1>
     <div class="who" id="who"></div>
   </header>
-
-  <section class="card">
-    <p class="h">Screens</p>
-    <div id="screens"><div class="note">Loading…</div></div>
-    <button type="button" id="add" style="width:100%;margin-top:6px">Add a screen</button>
-  </section>
-
-  <section class="card">
-    <p class="h">Show a message</p>
-    <label class="k" for="msg">Message on every screen</label>
-    <input id="msg" type="text" maxlength="80" placeholder="Grandma visiting Saturday">
-    <div class="row" style="margin-top:8px">
-      <div style="flex:1"><label class="k" for="until">Until (optional)</label><input id="until" type="date"></div>
-      <div style="align-self:flex-end" class="row"><button type="button" id="clearMsg">Clear</button><button type="button" class="primary" id="postMsg">Post</button></div>
-    </div>
-  </section>
-
-  <section class="card">
-    <p class="h">Automatic messages</p>
-    <div id="sources"></div>
-  </section>
-
-  <section class="card">
-    <p class="h">Photos</p>
-    <label class="k" for="albums">Google Photos shared album links, one per line</label>
-    <textarea id="albums" rows="3" placeholder="https://photos.app.goo.gl/..." style="width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:10px 12px;border:1px solid #E5E7EB;border-radius:12px;background:#F9FAFB;resize:vertical"></textarea>
-    <div class="row" style="margin-top:8px;align-items:flex-end">
-      <div style="flex:1"><label class="k" for="photoMins">Change photo every (minutes)</label><input id="photoMins" type="number" min="1" max="120"></div>
-      <button type="button" class="primary" id="savePhotos">Save photos</button>
-    </div>
-    <div class="note" style="margin-top:8px">In Google Photos, open the album, tap Share, then Create link. New photos added to the album show up within a few hours.</div>
-  </section>
-
-  <section class="card">
-    <p class="h">Schedule</p>
-    <div class="row" style="justify-content:space-between;margin-bottom:10px">
-      <b style="font-size:15px">Night mode starts</b>
-      <div class="seg" id="night"><button type="button" data-v="sunset">Sunset</button><button type="button" data-v="8pm">8 PM</button></div>
-    </div>
-    <div class="grid2">
-      <div><label class="k" for="sleep">Screens sleep</label><input id="sleep" type="time"></div>
-      <div><label class="k" for="wake">Screens wake</label><input id="wake" type="time"></div>
-    </div>
-    <button type="button" class="primary" id="saveSched" style="width:100%;margin-top:10px">Save schedule</button>
-  </section>
-
-  <section class="card">
-    <p class="h">People, calendars and places</p>
-    <div id="info" class="note"></div>
-  </section>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Screens"></nav>
+  <div id="page" style="display:flex;flex-direction:column;gap:12px"><div class="card"><p class="note">Loading…</p></div></div>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  let state = null;
-  const toast = (t) => { const el = $('toast'); el.textContent = t; el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 1800); };
+  const COLOR_HEX = { blue: '#2563EB', pink: '#DB2777', green: '#16A34A', orange: '#EA580C', teal: '#0D9488', purple: '#7C3AED' };
+  const I = {
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+    open: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/></svg>',
+    reload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+    drop: '💧', sock: '🧦'
+  };
+
+  let S = null;        // last state from the server
+  let D = null;        // working copy of the selected screen's settings
+  let openPerson = null;
+  const params = new URLSearchParams(location.search);
+  let boardId = params.get('screen') || '';
+
+  const toast = (t) => { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2200); };
   const api = async (path, method = 'GET', body) => {
     const res = await fetch('/api/admin/' + path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'HTTP ' + res.status);
-    return res.json();
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.error || 'HTTP ' + res.status);
+    return j;
+  };
+  const save = async (part, msg = 'Saved. The screen updates within 5 minutes') => {
+    try { await api(`boards/${boardId}/config`, 'PUT', part); toast(msg); await load(); }
+    catch (e) { toast(e.message); }
   };
   const ago = (ms) => {
     if (!ms) return 'Not connected yet';
     const m = Math.round((Date.now() - ms) / 60000);
     return m < 15 ? 'Online' : m < 120 ? `Last seen ${m} min ago` : `Last seen ${Math.round(m / 60)} h ago`;
   };
+  const tzLabel = (tz) => { try { return new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'long' }).formatToParts(new Date()).find((p) => p.type === 'timeZoneName').value; } catch { return tz; } };
 
-  function render() {
-    $('who').textContent = state.email;
-    const origin = location.origin;
-    $('screens').innerHTML = state.boards.length ? state.boards.map((b) => {
-      const link = `${origin}/b/${b.id}/`;
-      const online = b.lastSeen && Date.now() - b.lastSeen < 15 * 60000;
-      return `<div class="screen" data-id="${b.id}">
-        <div class="row"><span class="name">${esc(b.name)}</span><button type="button" class="small" data-act="rename">Rename</button></div>
-        <div class="meta"><span class="dot" style="background:${online ? '#16A34A' : '#9CA3AF'}"></span>${ago(b.lastSeen)} · ${b.force === 'on' ? 'Kept on' : b.force === 'off' ? 'Turned off' : (state.screen.on ? 'Awake' : 'Sleeping') + ' on schedule'}</div>
-        <div class="link">${esc(link)}</div>
-        <div class="row" style="flex-wrap:wrap">
-          <button type="button" class="small" data-act="copy" data-link="${esc(link)}">Copy link</button>
-          <button type="button" class="small" data-act="open" data-link="${esc(link)}">Open</button>
-          <button type="button" class="small" data-act="refresh">Refresh now</button>
-          <div class="seg" aria-label="Power">${['auto', 'on', 'off'].map((m) => `<button type="button" data-act="power" data-mode="${m}" aria-pressed="${b.force === m}">${m === 'auto' ? 'Schedule' : m === 'on' ? 'On' : 'Off'}</button>`).join('')}</div>
-          <button type="button" class="small danger" data-act="delete">Delete</button>
-        </div>
-      </div>`;
-    }).join('') : '<div class="note">No screens yet.</div>';
-
-    const msg = state.message;
-    $('msg').value = msg?.text || '';
-    $('until').value = msg?.until || '';
-
-    const a = state.settings.announcements;
-    const defs = [['family', 'Family calendar', `All-day events, ${a.leadDays} days ahead`], ['birthdays', 'Birthdays', 'From the birthdays calendar'],
-      ['school', 'School calendar', 'District 27 days off'], ['holidays', 'Holidays', 'US holidays'], ['weatherAlerts', 'Weather alerts', 'National Weather Service']];
-    $('sources').innerHTML = defs.map(([k, t, d]) => `<div class="toggle"><div><b>${t}</b><span>${d}</span></div>
-      <button type="button" class="sw" data-src="${k}" aria-pressed="${!!a[k]}" aria-label="${t}"><i></i></button></div>`).join('');
-
-    const s = state.settings.schedule;
-    document.querySelectorAll('#night button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === s.nightStart)));
-    $('sleep').value = s.sleep; $('wake').value = s.wake;
-
-    $('albums').value = (state.settings.photos.albums || []).join('\n');
-    $('photoMins').value = state.settings.photos.intervalMinutes;
-
-    const st = state.settings;
-    const person = (id) => st.people.find((p) => p.id === id)?.name || id;
-    $('info').innerHTML = `
-      <div class="chips" style="margin-bottom:8px">${st.people.map((p) => `<span class="chip">${esc(p.name)}</span>`).join('')}</div>
-      <div><b>Calendars:</b> ${st.calendars.map((c) => esc(c.label || (c.role ? c.role : person(c.person)))).join(', ')}</div>
-      <div><b>World clock:</b> ${st.worldClock.map((z) => esc(z.city)).join(', ')}</div>
-      <div><b>Drive times:</b> ${st.places.map((p) => esc(p.label)).join(', ')}</div>
-      <div style="margin-top:6px;color:#6B7280">These live in config/settings.json in the macboard repo. Ask Claude to change them.</div>`;
+  // ---------- city search (home city and world clock) ----------
+  function citySearch(el, onPick) {
+    const input = el.querySelector('input'); const box = el.querySelector('.results');
+    let t, seq = 0;
+    input.addEventListener('input', () => {
+      clearTimeout(t);
+      const q = input.value.trim();
+      if (q.length < 2) { box.hidden = true; return; }
+      t = setTimeout(async () => {
+        const mine = ++seq;
+        const list = await api('geocode?q=' + encodeURIComponent(q)).catch(() => []);
+        if (mine !== seq) return;
+        box.innerHTML = list.length ? list.slice(0, 6).map((r, i) => `<button type="button" data-i="${i}">${esc(r.name)}<span>${esc(r.region)} · ${esc(tzLabel(r.timezone))}</span></button>`).join('') : '<button type="button" disabled>No matches</button>';
+        box.hidden = false;
+        box.onclick = (e) => { const b = e.target.closest('button[data-i]'); if (!b) return; box.hidden = true; input.value = ''; onPick(list[+b.dataset.i]); };
+      }, 250);
+    });
+    input.addEventListener('blur', () => setTimeout(() => { box.hidden = true; }, 200));
   }
 
-  async function load() { state = await api('state'); render(); }
+  // ---------- render ----------
+  function renderTabs() {
+    $('tabs').innerHTML = S.boards.map((b) => `<button type="button" role="tab" aria-selected="${b.id === boardId}" data-id="${b.id}">${esc(b.name)}</button>`).join('')
+      + '<button type="button" class="add" id="addScreen">+ Add screen</button>';
+  }
 
-  $('screens').addEventListener('click', async (e) => {
-    const btn = e.target.closest('button'); if (!btn) return;
-    const id = btn.closest('.screen').dataset.id;
-    const act = btn.dataset.act;
+  function screenCard() {
+    const b = S.boards.find((x) => x.id === boardId);
+    const link = `${location.origin}/b/${b.id}/`;
+    const online = b.lastSeen && Date.now() - b.lastSeen < 15 * 60000;
+    const power = b.force === 'on' ? 'Kept on' : b.force === 'off' ? 'Turned off' : (S.screen.on ? 'Awake' : 'Asleep') + ' on schedule';
+    return `<section class="card">
+      <div class="row"><div class="grow"><div class="title">${esc(b.name)}</div>
+        <div class="status"><span class="dot" style="background:${online ? '#16A34A' : '#9CA3AF'}"></span>${ago(b.lastSeen)} · ${power}</div></div>
+        <button type="button" class="icon" data-act="rename" aria-label="Rename screen" title="Rename">${I.edit}</button>
+        <button type="button" class="icon" data-act="refresh" aria-label="Reload the screen now" title="Reload the screen now">${I.reload}</button>
+      </div>
+      <div class="url"><code title="${esc(link)}">${esc(link.replace(/^https?:\/\//, ''))}</code>
+        <button type="button" class="icon" data-act="copy" data-link="${esc(link)}" aria-label="Copy link" title="Copy link">${I.copy}</button>
+        <a href="${esc(link)}" target="_blank" rel="noopener"><button type="button" class="icon" tabindex="-1" aria-label="Open in a new tab" title="Open in a new tab">${I.open}</button></a>
+      </div>
+      <div class="row"><span class="grow note" style="font-weight:700;color:#374151">Display</span>
+        <div class="seg" id="power">${['auto', 'on', 'off'].map((m) => `<button type="button" data-mode="${m}" aria-pressed="${b.force === m}">${m === 'auto' ? 'On schedule' : m === 'on' ? 'Always on' : 'Off'}</button>`).join('')}</div>
+      </div>
+    </section>`;
+  }
+
+  function clockCard() {
+    const a = D.announcements, msg = S.message;
+    const defs = [['family', 'Family all-day events', `${a.leadDays} days ahead`], ['birthdays', 'Birthdays', 'From the birthdays calendar'],
+      ['school', 'School days off', 'District 27'], ['holidays', 'Holidays', 'US holidays'], ['weatherAlerts', 'Weather alerts', 'National Weather Service']];
+    return `<section class="card">
+      <div class="top"><p class="h">Clock, date and weather</p><span class="step">Top of screen</span></div>
+      <div class="item"><div class="lbl"><b>${esc(D.location.name)}</b><span>${esc(tzLabel(D.timezone))} · also sets weather and sunset</span></div></div>
+      <div class="search" id="homeSearch"><input type="text" placeholder="Change city…" autocomplete="off" aria-label="Search for a city"><div class="results" hidden></div></div>
+      <hr>
+      <p class="sub">Message under the date</p>
+      <input id="msg" type="text" maxlength="80" placeholder="Grandma visiting Saturday" value="${esc(msg?.text || '')}" aria-label="Message">
+      <div class="row"><div class="grow"><label class="k" for="until">Until (optional)</label><input id="until" type="date" value="${esc(msg?.until || '')}"></div>
+        <div class="row" style="align-self:flex-end"><button type="button" data-act="clearMsg">Clear</button><button type="button" class="primary" data-act="postMsg">Post</button></div></div>
+      <details><summary>Automatic messages</summary>
+        <div id="sources">${defs.map(([k, t, d]) => `<div class="toggle"><div><b>${t}</b><span>${d}</span></div><button type="button" class="sw" data-src="${k}" aria-pressed="${!!a[k]}" aria-label="${t}"><i></i></button></div>`).join('')}</div>
+      </details>
+    </section>`;
+  }
+
+  function worldCard() {
+    return `<section class="card">
+      <div class="top"><p class="h">World clock</p><span class="step">Top right</span></div>
+      <div class="stack">${D.worldClock.map((z, i) => `<div class="item"><div class="lbl"><b>${esc(z.city)}</b><span>${esc(tzLabel(z.tz))}</span></div>
+        <button type="button" class="icon" data-act="rmClock" data-i="${i}" aria-label="Remove ${esc(z.city)}">${I.x}</button></div>`).join('') || '<p class="note">No cities.</p>'}</div>
+      ${D.worldClock.length < 5 ? '<div class="search" id="clockSearch"><input type="text" placeholder="Add a city…" autocomplete="off" aria-label="Add a city"><div class="results" hidden></div></div>' : '<p class="note">Five cities fit on the screen. Remove one to add another.</p>'}
+    </section>`;
+  }
+
+  function calendarsCard() {
+    const count = (pid) => D.calendars.filter((c) => (pid === '_shared' ? c.role : c.person === pid)).length;
+    const chips = D.people.map((p) => `<button type="button" class="person" data-person="${p.id}" aria-expanded="${openPerson === p.id}"><span class="dot" style="background:${COLOR_HEX[p.color]}"></span>${esc(p.name)}<small>${count(p.id)}</small></button>`).join('')
+      + `<button type="button" class="person" data-person="_shared" aria-expanded="${openPerson === '_shared'}"><span>🎂</span>Birthdays &amp; holidays<small>${count('_shared')}</small></button>`
+      + '<button type="button" class="person ghost" data-act="addPerson">+ Person</button>';
+    return `<section class="card">
+      <div class="top"><p class="h">Calendars</p><span class="step">Middle</span></div>
+      <p class="note">Tap a person to see and change their calendars.</p>
+      <div class="people">${chips}</div>
+      ${openPerson ? personEditor() : ''}
+    </section>`;
+  }
+
+  function personEditor() {
+    const shared = openPerson === '_shared';
+    const p = D.people.find((x) => x.id === openPerson);
+    const cals = D.calendars.map((c, i) => ({ c, i })).filter(({ c }) => (shared ? c.role : c.person === openPerson));
+    const calRow = ({ c, i }) => `<div class="cal" data-cal="${i}">
+      <div class="row"><input type="text" class="grow" data-f="label" value="${esc(c.label || '')}" placeholder="${shared ? 'Name' : 'Name (optional), e.g. Work'}" aria-label="Calendar name">
+        <button type="button" class="icon" data-act="rmCal" data-i="${i}" aria-label="Remove calendar">${I.x}</button></div>
+      <input type="text" data-f="url" value="${esc(c.url || '')}" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" aria-label="iCal link" autocomplete="off" spellcheck="false">
+      <div class="row" style="flex-wrap:wrap">
+        ${shared
+          ? `<div class="seg">${['birthdays', 'holidays'].map((r) => `<button type="button" data-f="role" data-v="${r}" aria-pressed="${c.role === r}">${r === 'birthdays' ? 'Birthdays' : 'Holidays'}</button>`).join('')}</div>`
+          : `<span class="note">Icon</span><div class="seg">${[['', 'None'], ['drop', I.drop + ' PC'], ['sock', I.sock + ' NCF']].map(([v, t]) => `<button type="button" data-f="icon" data-v="${v}" aria-pressed="${(c.icon || '') === v}">${t}</button>`).join('')}</div>
+             <label class="chk"><input type="checkbox" data-f="announce" ${c.announce ? 'checked' : ''}>All-day events as messages</label>`}
+      </div>
+    </div>`;
+    return `<div class="editor">
+      ${shared ? '<p class="note">Birthdays fill the birthday strip and messages. Holidays only show as messages.</p>' : `
+      <div class="row"><div class="grow"><label class="k" for="pname">Name</label><input id="pname" type="text" value="${esc(p.name)}" maxlength="30"></div></div>
+      <div><label class="k">Color</label><div class="swatches" id="swatches">${S.colors.map((c) => `<button type="button" class="swatch" data-color="${c}" aria-pressed="${p.color === c}" aria-label="${c}" style="background:${COLOR_HEX[c]}"></button>`).join('')}</div></div>`}
+      <div class="stack" id="cals">${cals.map(calRow).join('') || '<p class="note">No calendars yet.</p>'}</div>
+      <p class="note">For a Google calendar: open Google Calendar settings, pick the calendar, and copy <b>Secret address in iCal format</b>.</p>
+      <div class="row"><button type="button" class="ghost" data-act="addCal">+ Add calendar</button><span class="grow"></span>
+        <button type="button" class="primary" data-act="savePeople">Save</button></div>
+      ${shared ? '' : '<div style="text-align:right"><button type="button" class="ghost danger" data-act="rmPerson" style="height:32px;font-size:13px;color:#B91C1C">Remove this person</button></div>'}
+    </div>`;
+  }
+
+  function photosCard() {
+    return `<section class="card">
+      <div class="top"><p class="h">Photos</p><span class="step">Bottom left</span></div>
+      <div><label class="k" for="albums">Google Photos shared album links, one per line</label>
+      <textarea id="albums" rows="2" placeholder="https://photos.app.goo.gl/…" spellcheck="false">${esc((D.photos.albums || []).join('\n'))}</textarea></div>
+      <div class="row" style="align-items:flex-end"><div class="grow"><label class="k" for="photoMins">New photo every (minutes)</label><input id="photoMins" type="number" min="1" max="120" value="${D.photos.intervalMinutes}"></div>
+        <button type="button" class="primary" data-act="savePhotos">Save</button></div>
+      <p class="note">In Google Photos: open the album, Share, Create link. Photos added later show up within a few hours.</p>
+    </section>`;
+  }
+
+  function trafficCard() {
+    return `<section class="card">
+      <div class="top"><p class="h">Traffic and drive times</p><span class="step">Bottom right</span></div>
+      <div><label class="k" for="home">Starting from</label><input id="home" type="text" value="${esc(D.homeAddress || '')}" placeholder="Street address"></div>
+      <div><label class="k">Places</label><div class="stack" id="places">${D.places.map((p, i) => `<div class="place" data-place="${i}">
+        <input type="text" data-f="label" value="${esc(p.label)}" maxlength="20" placeholder="Name" aria-label="Place name">
+        <input type="text" data-f="destination" value="${esc(p.destination)}" placeholder="Address" aria-label="Address">
+        <button type="button" class="icon" data-act="rmPlace" data-i="${i}" aria-label="Remove ${esc(p.label)}">${I.x}</button></div>`).join('')}</div></div>
+      ${D.places.length < 6 ? '<div><button type="button" class="ghost" data-act="addPlace">+ Add place</button></div>' : ''}
+      <div class="row"><span class="grow note" style="font-weight:700;color:#374151">Map, centered on ${esc(D.location.name)}</span>
+        <div class="seg" id="zoom">${[[9, 'Wide'], [10, 'Normal'], [11, 'Close']].map(([z, t]) => `<button type="button" data-z="${z}" aria-pressed="${D.trafficMap.zoom === z}">${t}</button>`).join('')}</div></div>
+      <div class="row"><span class="grow"></span><button type="button" class="primary" data-act="saveTraffic">Save</button></div>
+    </section>`;
+  }
+
+  function marketsCard() {
+    return `<section class="card">
+      <div class="top"><p class="h">Markets</p><span class="step">Bottom right</span></div>
+      <div class="stack" id="markets">${D.markets.map((m, i) => `<div class="place" style="grid-template-columns:110px 1fr 70px" data-market="${i}">
+        <input type="text" data-f="label" value="${esc(m.label)}" maxlength="12" aria-label="Label">
+        <input type="text" data-f="symbol" value="${esc(m.symbol)}" aria-label="Symbol" spellcheck="false">
+        <label class="chk"><input type="checkbox" data-f="prefix" ${m.prefix === '$' ? 'checked' : ''}>$</label></div>`).join('')}</div>
+      <div class="row"><p class="note grow">Yahoo Finance symbols, like BTC-USD, ^GSPC or AAPL.</p><button type="button" class="primary" data-act="saveMarkets">Save</button></div>
+    </section>`;
+  }
+
+  function scheduleCard() {
+    const s = D.schedule;
+    return `<section class="card">
+      <div class="top"><p class="h">Night mode and sleep</p></div>
+      <div class="row"><span class="grow" style="font-weight:700">Dark colors start</span>
+        <div class="seg" id="night">${[['sunset', 'At sunset'], ['8pm', 'At 8 PM']].map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${s.nightStart === v}">${t}</button>`).join('')}</div></div>
+      <div class="grid2"><div><label class="k" for="sleep">Screen off</label><input id="sleep" type="time" value="${s.sleep}"></div>
+        <div><label class="k" for="wake">Screen on</label><input id="wake" type="time" value="${s.wake}"></div></div>
+      <div class="row"><span class="grow"></span><button type="button" class="primary" data-act="saveSchedule">Save</button></div>
+    </section>`;
+  }
+
+  function render() {
+    $('who').textContent = S.email;
+    renderTabs();
+    if (!S.board) { $('page').innerHTML = '<section class="card"><p class="note">No screens yet. Add one to get its link.</p></section>'; return; }
+    $('page').innerHTML = screenCard() + '<p class="order">Settings for this screen, in the order they appear on it</p>'
+      + clockCard() + worldCard() + calendarsCard() + photosCard() + trafficCard() + marketsCard() + scheduleCard()
+      + '<div style="text-align:center;margin-top:6px"><button type="button" class="danger" data-act="deleteScreen">Delete this screen</button></div>';
+    citySearch($('homeSearch'), (r) => save({ home: { name: r.name, lat: r.lat, lon: r.lon, timezone: r.timezone } }, `Clock set to ${r.name}`));
+    if ($('clockSearch')) citySearch($('clockSearch'), (r) => save({ worldClock: [...D.worldClock, { city: r.name, tz: r.timezone }] }, `Added ${r.name}`));
+  }
+
+  // Copy edits in the open person/place/market fields into D before re-rendering or saving.
+  function collect() {
+    if ($('pname')) { const p = D.people.find((x) => x.id === openPerson); if (p) p.name = $('pname').value; }
+    document.querySelectorAll('.cal[data-cal]').forEach((el) => {
+      const c = D.calendars[+el.dataset.cal];
+      el.querySelectorAll('input[data-f]').forEach((inp) => { c[inp.dataset.f] = inp.type === 'checkbox' ? inp.checked : inp.value; });
+    });
+    if ($('places')) D.places = [...document.querySelectorAll('[data-place]')].map((el) => ({ label: el.querySelector('[data-f=label]').value, destination: el.querySelector('[data-f=destination]').value }));
+    if ($('home')) D.homeAddress = $('home').value;
+  }
+
+  async function load() {
+    S = await api('state' + (boardId ? '?board=' + boardId : ''));
+    boardId = S.board || '';
+    D = structuredClone(S.config || {});
+    render();
+  }
+
+  // ---------- actions ----------
+  $('tabs').addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'addScreen') {
+      const n = prompt('Name for the new screen', 'Office'); if (!n) return;
+      try {
+        const nb = await api('boards', 'POST', { name: n, copyFrom: boardId || undefined });
+        boardId = nb.id; openPerson = null; history.replaceState(null, '', '?screen=' + boardId); await load();
+        toast(S.boards.length > 1 ? 'Screen added with a copy of these settings' : 'Screen added');
+      } catch (err) { toast(err.message); }
+      return;
+    }
+    boardId = b.dataset.id; openPerson = null; history.replaceState(null, '', '?screen=' + boardId); load();
+  });
+
+  $('page').addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const act = b.dataset.act;
     try {
-      if (act === 'copy') { await navigator.clipboard.writeText(btn.dataset.link); toast('Link copied'); }
-      else if (act === 'open') window.open(btn.dataset.link, '_blank');
-      else if (act === 'refresh') { await api(`boards/${id}/refresh`, 'POST', {}); toast('Screen will refresh within 30 seconds'); }
-      else if (act === 'power') { await api(`boards/${id}/power`, 'POST', { mode: btn.dataset.mode }); toast('Saved, takes up to 2 minutes'); await load(); }
-      else if (act === 'rename') { const n = prompt('Screen name', state.boards.find((b) => b.id === id).name); if (n) { await api(`boards/${id}`, 'PATCH', { name: n }); await load(); } }
-      else if (act === 'delete') { if (confirm('Delete this screen? Its link stops working right away.')) { await api(`boards/${id}`, 'DELETE'); await load(); toast('Screen deleted'); } }
+      if (b.closest('#power')) { await api(`boards/${boardId}/power`, 'POST', { mode: b.dataset.mode }); toast('Saved. Takes up to 2 minutes'); return load(); }
+      if (b.closest('#night') || b.closest('#zoom')) { b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); if (b.dataset.z) { collect(); D.trafficMap.zoom = +b.dataset.z; } return; }
+      if (b.dataset.src) { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); return save({ announcements: { [b.dataset.src]: on } }); }
+      if (b.dataset.person) { collect(); openPerson = openPerson === b.dataset.person ? null : b.dataset.person; return render(); }
+      if (b.dataset.color) { collect(); D.people.find((x) => x.id === openPerson).color = b.dataset.color; return render(); }
+      if (b.dataset.f) { // segmented choices inside a calendar row
+        collect();
+        const c = D.calendars[+b.closest('[data-cal]').dataset.cal];
+        if (b.dataset.f === 'icon') { if (b.dataset.v) c.icon = b.dataset.v; else delete c.icon; } else c.role = b.dataset.v;
+        return render();
+      }
+      switch (act) {
+        case 'copy': await navigator.clipboard.writeText(b.dataset.link); toast('Link copied'); break;
+        case 'refresh': await api(`boards/${boardId}/refresh`, 'POST', {}); toast('The screen will reload within 30 seconds'); break;
+        case 'rename': { const cur = S.boards.find((x) => x.id === boardId).name; const n = prompt('Screen name', cur); if (n && n !== cur) { await api(`boards/${boardId}`, 'PATCH', { name: n }); await load(); } break; }
+        case 'deleteScreen': if (confirm('Delete this screen? Its link stops working right away.')) { await api(`boards/${boardId}`, 'DELETE'); boardId = ''; history.replaceState(null, '', location.pathname); await load(); toast('Screen deleted'); } break;
+        case 'postMsg': await api(`boards/${boardId}/message`, 'PUT', { text: $('msg').value, until: $('until').value || undefined }); toast($('msg').value.trim() ? 'Message posted' : 'Message cleared'); await load(); break;
+        case 'clearMsg': await api(`boards/${boardId}/message`, 'PUT', { text: '' }); toast('Message cleared'); await load(); break;
+        case 'rmClock': await save({ worldClock: D.worldClock.filter((_, i) => i !== +b.dataset.i) }, 'Removed'); break;
+        case 'addPerson': {
+          const n = prompt('Name'); if (!n) break;
+          collect();
+          const used = new Set(D.people.map((p) => p.color));
+          const id = 'new-' + Date.now();
+          D.people.push({ id, name: n.trim(), color: S.colors.find((c) => !used.has(c)) || S.colors[0] });
+          openPerson = id; render(); toast('Add a calendar, then Save'); break;
+        }
+        case 'rmPerson': {
+          const p = D.people.find((x) => x.id === openPerson);
+          if (!confirm(`Remove ${p.name} and their calendars?`)) break;
+          D.people = D.people.filter((x) => x.id !== openPerson);
+          D.calendars = D.calendars.filter((c) => c.person !== openPerson);
+          openPerson = null;
+          await save({ people: D.people, calendars: D.calendars }, 'Removed'); break;
+        }
+        case 'addCal': collect(); D.calendars.push(openPerson === '_shared' ? { role: 'birthdays', url: '' } : { person: openPerson, url: '' }); render(); break;
+        case 'rmCal': collect(); D.calendars.splice(+b.dataset.i, 1); render(); break;
+        case 'savePeople': {
+          collect();
+          const empty = D.calendars.find((c) => !c.url.trim());
+          if (empty) { toast('Paste a link for every calendar, or remove the empty one'); break; }
+          const keep = openPerson;
+          // New people get their real id from the server (made from the name).
+          const people = D.people.map((p) => ({ ...p, id: p.id.startsWith('new-') ? '' : p.id }));
+          const newIdx = D.people.findIndex((p) => p.id === keep && keep.startsWith('new-'));
+          const calendars = D.calendars.map((c) => ({ ...c, person: c.person && c.person.startsWith('new-') ? '__new' + D.people.findIndex((p) => p.id === c.person) : c.person }));
+          await saveCalendars(people, calendars, keep, newIdx); break;
+        }
+        case 'savePhotos': await save({ photos: { albums: $('albums').value.split(/\s+/).filter(Boolean), intervalMinutes: Number($('photoMins').value) } }, 'Photos saved. The screen picks them up within 5 minutes'); break;
+        case 'addPlace': collect(); D.places.push({ label: '', destination: '' }); render(); document.querySelector('[data-place]:last-child input').focus(); break;
+        case 'rmPlace': collect(); D.places.splice(+b.dataset.i, 1); render(); break;
+        case 'saveTraffic': collect(); await save({ traffic: { homeAddress: D.homeAddress, places: D.places, zoom: D.trafficMap.zoom } }); break;
+        case 'saveMarkets': await save({ markets: [...document.querySelectorAll('[data-market]')].map((el) => ({ label: el.querySelector('[data-f=label]').value, symbol: el.querySelector('[data-f=symbol]').value, prefix: el.querySelector('[data-f=prefix]').checked ? '$' : '' })) }); break;
+        case 'saveSchedule': await save({ schedule: { nightStart: document.querySelector('#night [aria-pressed="true"]').dataset.v, sleep: $('sleep').value, wake: $('wake').value } }); break;
+      }
     } catch (err) { toast(err.message); }
   });
-  $('add').onclick = async () => { const n = prompt('Name for the new screen', 'Kitchen'); if (!n) return; await api('boards', 'POST', { name: n }); await load(); toast('Screen added'); };
-  $('postMsg').onclick = async () => { await api('message', 'PUT', { text: $('msg').value, until: $('until').value || undefined }); toast($('msg').value.trim() ? 'Message posted' : 'Message cleared'); };
-  $('clearMsg').onclick = async () => { $('msg').value = ''; $('until').value = ''; await api('message', 'PUT', { text: '' }); toast('Message cleared'); };
-  $('sources').addEventListener('click', async (e) => {
-    const b = e.target.closest('.sw'); if (!b) return;
-    const on = b.getAttribute('aria-pressed') !== 'true';
-    b.setAttribute('aria-pressed', String(on));
-    await api('settings', 'PUT', { announcements: { [b.dataset.src]: on } }); toast('Saved');
-  });
-  $('night').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; document.querySelectorAll('#night button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); });
-  $('saveSched').onclick = async () => {
-    const nightStart = document.querySelector('#night button[aria-pressed="true"]').dataset.v;
-    try { await api('settings', 'PUT', { schedule: { nightStart, sleep: $('sleep').value, wake: $('wake').value } }); toast('Schedule saved'); } catch (err) { toast(err.message); }
-  };
-  $('savePhotos').onclick = async () => {
-    const albums = $('albums').value.split(/\s+/).map((u) => u.trim()).filter(Boolean);
-    try { await api('settings', 'PUT', { photos: { albums, intervalMinutes: Number($('photoMins').value) } }); toast('Photos saved, screens pick them up within 5 minutes'); } catch (err) { toast(err.message); }
-  };
-  load().catch((e) => { $('screens').innerHTML = `<div class="note">Couldn't load: ${esc(e.message)}</div>`; });
+
+  // A new person's calendars point at "__new<index>": resolve after the server names the person.
+  async function saveCalendars(people, calendars, keep, newIdx) {
+    const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'x';
+    const taken = new Set(people.filter((p) => p.id).map((p) => p.id));
+    people.forEach((p) => { if (!p.id) { let id = slug(p.name), n = 2; while (taken.has(id)) id = slug(p.name) + '-' + n++; p.id = id; taken.add(id); } });
+    calendars.forEach((c) => { if (c.person && c.person.startsWith('__new')) c.person = people[+c.person.slice(5)].id; });
+    try {
+      await api(`boards/${boardId}/config`, 'PUT', { people, calendars });
+      openPerson = keep === '_shared' ? keep : (newIdx >= 0 ? people[newIdx].id : keep);
+      toast('Calendars saved. New events show within 5 minutes');
+      await load();
+    } catch (e) { toast(e.message); }
+  }
+
+  load().catch((e) => { $('page').innerHTML = `<section class="card"><p class="note">Couldn't load: ${esc(e.message)}</p></section>`; });
 })();
 </script>
 </body>

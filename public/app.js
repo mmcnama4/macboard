@@ -271,7 +271,9 @@
     mapState = 'loading';
     window.__macboardMap = () => {
       try {
-        const c = data.settings.trafficMap || { lat: 42.05, lng: -87.936245, zoom: 10 };
+        // Centered on the home city set in the admin page.
+        const loc = data.settings.location;
+        const c = { lat: loc.lat, lng: loc.lon, zoom: data.settings.trafficMap?.zoom || 10 };
         const el = document.createElement('div');
         el.className = 'gmap';
         $('mapbox').innerHTML = '';
@@ -355,7 +357,7 @@
   function nextPhoto() {
     const list = data?.photos || [];
     const el = $('photo');
-    if (!list.length) { el.style.backgroundImage = ''; el.textContent = 'Add a Google Photos album in the admin page'; return; }
+    if (!list.length) { el.innerHTML = ''; el.textContent = 'Add a Google Photos album in the admin page'; return; }
     if (photoOrder.length !== list.length) {
       photoOrder = list.slice().sort(() => Math.random() - 0.5);
       photoIdx = 0;
@@ -363,7 +365,20 @@
     const key = photoOrder[photoIdx++ % photoOrder.length];
     const url = /^https?:/.test(key) ? key : 'photo/' + encodeURIComponent(key);
     const img = new Image();
-    img.onload = () => { el.textContent = ''; el.style.backgroundImage = `url("${url}")`; };
+    img.onload = () => {
+      // Photos close to the frame's shape fill it. Others (portrait in a landscape frame, panoramas)
+      // are shown whole, over a blurred, zoomed copy of themselves that fills the rest.
+      const box = el.getBoundingClientRect();
+      const fits = Math.abs(Math.log((img.naturalWidth / img.naturalHeight) / (box.width / box.height))) < Math.log(1.3);
+      const slide = document.createElement('div');
+      slide.className = 'slide';
+      slide.innerHTML = fits ? `<div class="fg" style="background-image:url('${url}');background-size:cover"></div>`
+        : `<div class="bg" style="background-image:url('${url}')"></div><div class="fg" style="background-image:url('${url}')"></div>`;
+      if (!el.querySelector('.slide')) el.textContent = '';
+      el.appendChild(slide);
+      requestAnimationFrame(() => requestAnimationFrame(() => slide.classList.add('on')));
+      setTimeout(() => { el.querySelectorAll('.slide').forEach((s) => { if (s !== slide) s.remove(); }); }, 1400);
+    };
     img.src = url;
   }
 

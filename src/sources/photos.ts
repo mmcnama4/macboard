@@ -1,3 +1,4 @@
+import { hash } from '../config';
 /** Photo keys in the dash-photos R2 bucket (jpg, png, webp, avif). */
 export async function listPhotos(bucket: R2Bucket | undefined): Promise<string[]> {
   if (!bucket) return [];
@@ -48,7 +49,7 @@ export async function listAlbumPhotos(albums: string[], kv: KVNamespace | undefi
   if (!albums.length) return [];
   const sig = albums.join('|');
   type Stored = { at: number; sig: string; urls: string[] };
-  const stored = kv ? await kv.get<Stored>('albumcache', 'json').catch(() => null) : null;
+  const stored = kv ? await kv.get<Stored>('album:' + hash(sig), 'json').catch(() => null) : null;
   if (stored && stored.sig === sig && Date.now() - stored.at < ALBUM_TTL) return stored.urls;
   try {
     const lists = await Promise.all(albums.map(async (a) => {
@@ -59,7 +60,7 @@ export async function listAlbumPhotos(albums: string[], kv: KVNamespace | undefi
       return photos;
     }));
     const urls = [...new Set(lists.flat())].map((u) => u + '=w1600-h1600');
-    if (kv) await kv.put('albumcache', JSON.stringify({ at: Date.now(), sig, urls } satisfies Stored));
+    if (kv) await kv.put('album:' + hash(sig), JSON.stringify({ at: Date.now(), sig, urls } satisfies Stored));
     return urls;
   } catch (e) {
     if (stored && stored.sig === sig) return stored.urls;

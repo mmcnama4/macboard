@@ -1,4 +1,3 @@
-import baseSettings from '../config/settings.json';
 import schoolData from '../data/school-nb27.json';
 import type { Dashboard, Env, Settings } from './types';
 import { addDays, json, localDate } from './util';
@@ -6,39 +5,39 @@ import { fetchCalendars } from './sources/calendar';
 import { fetchAlerts, fetchWeather } from './sources/weather';
 import { fetchMarkets } from './sources/markets';
 import { fetchTrips } from './sources/traffic';
-import { listPhotos, servePhoto, listAlbumPhotos, isAlbumUrl } from './sources/photos';
+import { listPhotos, servePhoto, listAlbumPhotos } from './sources/photos';
 import { buildAnnouncements, upcomingBirthdays, type SchoolDay } from './announce';
 import { demoDashboard } from './demo';
 import { accessEmail } from './access';
 import { findBoard, listBoards, newBoardId, saveBoards, touchSeen } from './boards';
+import { applyChanges, COLORS, forScreen, geocode, getOverride, Invalid, loadSettings, merge } from './config';
 
 type EnvWithVersion = Env & { CF_VERSION?: { id: string } };
 
 const ASSET_RE = /^(app\.js|styles\.css)$/;
+const DEMO_ID = 'demo00000000000000000000';
 
 export default {
   async fetch(req: Request, env: EnvWithVersion): Promise<Response> {
     const url = new URL(req.url);
     const path = url.pathname;
     if (path === '/health') return new Response('ok');
-
-    const settings = await loadSettings(env);
     const version = env.CF_VERSION?.id || 'dev';
 
     // ---------- Screens: /b/<id>/... (open; the long random id is the key) ----------
     const m = path.match(/^\/b\/([A-Za-z0-9]+)(\/.*)?$/);
     if (m) {
       const [, id, rest = ''] = m;
-      const board = env.DEMO === '1' && id === 'demo00000000000000000000'
-        ? { id, name: 'Demo', createdAt: '' }
-        : await findBoard(env.DASH_KV, id);
+      const board = env.DEMO === '1' && id === DEMO_ID ? { id, name: 'Demo', createdAt: '' } : await findBoard(env.DASH_KV, id);
       if (!board) return new Response('Screen not found.', { status: 404, headers: { 'content-type': 'text/plain' } });
       if (rest === '') return Response.redirect(`${url.origin}/b/${id}/`, 302);
       if (rest === '/') return env.ASSETS.fetch(new Request(new URL('/', url), req));
       const asset = rest.slice(1);
       if (ASSET_RE.test(asset)) return env.ASSETS.fetch(new Request(new URL('/' + asset, url), req));
+      const settings = await loadSettings(env, id);
       if (rest === '/api/dashboard') {
-        const dash = env.DEMO === '1' ? demoDashboard(settings, version) : await buildDashboard(env, settings, version);
+        const dash = env.DEMO === '1' && id === DEMO_ID ? demoDashboard(settings, version) : await buildDashboard(env, settings, version, id);
+        dash.settings = forScreen(dash.settings);
         dash.mapsKey = env.GOOGLE_MAPS_BROWSER_KEY || undefined;
         return json(dash);
       }
@@ -64,46 +63,69 @@ export default {
     }
 
     if (path === '/' || path === '/admin') return env.ASSETS.fetch(new Request(new URL('/admin', url), req));
-    if (path.startsWith('/api/admin/')) return admin(req, env, settings, email, path.slice('/api/admin/'.length));
+    if (path.startsWith('/api/admin/')) {
+      try { return await admin(req, env, email, path.slice('/api/admin/'.length), url); }
+      catch (e) { if (e instanceof Invalid) return json({ error: e.message }, { status: 400 }); throw e; }
+    }
     return env.ASSETS.fetch(req);
   }
 };
 
-async function admin(req: Request, env: Env, settings: Settings, email: string, route: string): Promise<Response> {
+async function admin(req: Request, env: Env, email: string, route: string, url: URL): Promise<Response> {
   const kv = env.DASH_KV;
   if (!kv) return json({ error: 'KV not bound' }, { status: 500 });
-  const body = req.method === 'GET' ? null : await req.json().catch(() => ({})) as Record<string, unknown>;
+  const body = req.method === 'GET' ? null : await req.json().catch(() => ({})) as Record<string, any>;
   const boards = await listBoards(kv);
 
   if (route === 'state' && req.method === 'GET') {
-    const extra = await Promise.all(boards.map(async (b) => ({
+    const list = await Promise.all(boards.map(async (b) => ({
       ...b,
       force: (await kv.get(`force:${b.id}`)) || 'auto',
       lastSeen: Number(await kv.get(`seen:${b.id}`)) || null
     })));
-    return json({ email, boards: extra, settings, message: await kv.get('message', 'json'), screen: screenScheduledOn(settings) });
+    const id = url.searchParams.get('board') || boards[0]?.id;
+    const board = boards.find((b) => b.id === id);
+    if (!board) return json({ email, boards: list, colors: COLORS });
+    const settings = await loadSettings(env, board.id);
+    // Links saved as secrets before calendars were editable here.
+    let secretUrls: Record<string, string> = {};
+    try { secretUrls = env.CALENDAR_URLS ? JSON.parse(env.CALENDAR_URLS) : {}; } catch { /* ignore */ }
+    const config = {
+      ...settings,
+      personRules: undefined,
+      homeAddress: settings.homeAddress || env.HOME_ADDRESS || '',
+      calendars: settings.calendars.map((c) => ({ ...c, url: c.url || secretUrls[c.id] || '' }))
+    };
+    return json({
+      email, boards: list, board: board.id, colors: COLORS, config,
+      message: await kv.get(`message:${board.id}`, 'json'), screen: screenScheduledOn(settings)
+    });
   }
 
+  if (route === 'geocode' && req.method === 'GET') return json(await geocode(url.searchParams.get('q') || ''));
+
   if (route === 'boards' && req.method === 'POST') {
-    const name = String(body?.name || 'Screen').slice(0, 60);
+    const name = String(body?.name || 'Screen').trim().slice(0, 60) || 'Screen';
     const board = { id: newBoardId(), name, createdAt: new Date().toISOString() };
+    const from = boards.find((b) => b.id === body?.copyFrom);
+    if (from) await kv.put(`config:${board.id}`, JSON.stringify(await getOverride(kv, from.id)));
     await saveBoards(kv, [...boards, board]);
     return json(board);
   }
 
-  const bm = route.match(/^boards\/([A-Za-z0-9]+)(?:\/(refresh|power))?$/);
+  const bm = route.match(/^boards\/([A-Za-z0-9]+)(?:\/(refresh|power|config|message))?$/);
   if (bm) {
     const [, id, action] = bm;
     const board = boards.find((b) => b.id === id);
-    if (!board) return json({ error: 'not found' }, { status: 404 });
+    if (!board) return json({ error: 'Screen not found' }, { status: 404 });
     if (!action && req.method === 'PATCH') {
-      board.name = String(body?.name || board.name).slice(0, 60);
+      board.name = String(body?.name || board.name).trim().slice(0, 60) || board.name;
       await saveBoards(kv, boards);
       return json(board);
     }
     if (!action && req.method === 'DELETE') {
       await saveBoards(kv, boards.filter((b) => b.id !== id));
-      await Promise.all([`force:${id}`, `refresh:${id}`, `seen:${id}`].map((k) => kv.delete(k)));
+      await Promise.all([`force:${id}`, `refresh:${id}`, `seen:${id}`, `config:${id}`, `message:${id}`].map((k) => kv.delete(k)));
       return json({ ok: true });
     }
     if (action === 'refresh' && req.method === 'POST') {
@@ -117,43 +139,19 @@ async function admin(req: Request, env: Env, settings: Settings, email: string, 
       else return json({ error: 'mode must be auto, on or off' }, { status: 400 });
       return json({ ok: true, mode });
     }
-  }
-
-  if (route === 'message' && req.method === 'PUT') {
-    const text = String(body?.text || '').trim().slice(0, 80);
-    if (!text) { await kv.delete('message'); return json({ ok: true, cleared: true }); }
-    const until = typeof body?.until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.until) ? body.until : undefined;
-    await kv.put('message', JSON.stringify({ text, until, by: email }));
-    return json({ ok: true });
-  }
-
-  if (route === 'settings' && req.method === 'PUT') {
-    // Only the parts the admin page edits; everything else stays in config/settings.json.
-    const current = ((await kv.get('settings', 'json')) || {}) as Partial<Settings>;
-    const next: Partial<Settings> = { ...current };
-    if (body?.schedule) {
-      const s = body.schedule as Settings['schedule'];
-      const hm = /^([01]\d|2[0-3]):[0-5]\d$/;
-      if (!hm.test(s.sleep) || !hm.test(s.wake) || !['sunset', '8pm'].includes(s.nightStart)) return json({ error: 'bad schedule' }, { status: 400 });
-      next.schedule = { nightStart: s.nightStart, sleep: s.sleep, wake: s.wake };
+    if (action === 'message' && req.method === 'PUT') {
+      const text = String(body?.text || '').trim().slice(0, 80);
+      if (!text) { await kv.delete(`message:${id}`); return json({ ok: true, cleared: true }); }
+      const until = typeof body?.until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.until) ? body.until : undefined;
+      await kv.put(`message:${id}`, JSON.stringify({ text, until, by: email }));
+      return json({ ok: true });
     }
-    if (body?.announcements) {
-      const a = body.announcements as Record<string, unknown>;
-      const keys = ['family', 'birthdays', 'school', 'holidays', 'weatherAlerts'] as const;
-      next.announcements = { ...settings.announcements };
-      for (const k of keys) if (typeof a[k] === 'boolean') next.announcements[k] = a[k] as boolean;
+    if (action === 'config' && req.method === 'PUT') {
+      const current = await getOverride(kv, id);
+      const next = applyChanges(current, body || {}, merge(current));
+      await kv.put(`config:${id}`, JSON.stringify(next));
+      return json({ ok: true });
     }
-    if (body?.photos) {
-      const ph = body.photos as { albums?: unknown; intervalMinutes?: unknown };
-      const albums = (Array.isArray(ph.albums) ? ph.albums : [])
-        .map((u: unknown) => String(u).trim()).filter(Boolean);
-      if (albums.length > 5 || albums.some((u: string) => !isAlbumUrl(u))) return json({ error: 'Use a Google Photos shared album link (photos.app.goo.gl/... or photos.google.com/share/...)' }, { status: 400 });
-      const mins = Number(ph.intervalMinutes) || settings.photos.intervalMinutes;
-      next.photos = { intervalMinutes: Math.min(120, Math.max(1, Math.round(mins))), albums };
-      await kv.delete('albumcache');
-    }
-    await kv.put('settings', JSON.stringify(next));
-    return json({ ok: true });
   }
 
   return json({ error: 'not found' }, { status: 404 });
@@ -166,15 +164,7 @@ export function screenScheduledOn(settings: Settings, at = new Date()) {
   return { on, now };
 }
 
-async function loadSettings(env: Env): Promise<Settings> {
-  const base = baseSettings as unknown as Settings;
-  if (!env.DASH_KV) return base;
-  // Admin page (v2) saves overrides here; anything not overridden comes from config/settings.json.
-  const override = await env.DASH_KV.get('settings', 'json').catch(() => null) as Partial<Settings> | null;
-  return override ? { ...base, ...override } : base;
-}
-
-async function buildDashboard(env: Env, settings: Settings, version: string): Promise<Dashboard> {
+async function buildDashboard(env: Env, settings: Settings, version: string, boardId: string): Promise<Dashboard> {
   const errors: string[] = [];
   const tz = settings.timezone;
   const today = localDate(new Date(), tz);
@@ -194,9 +184,9 @@ async function buildDashboard(env: Env, settings: Settings, version: string): Pr
     settle('alerts', fetchAlerts(settings), []),
     settle('markets', fetchMarkets(settings.markets), []),
     // Skip paid traffic lookups while the screen is asleep.
-    screenScheduledOn(settings).on ? settle('traffic', fetchTrips(settings.places, env.HOME_ADDRESS, env.GOOGLE_MAPS_KEY, env.DASH_KV, settings.timezone), []) : Promise.resolve([]),
+    screenScheduledOn(settings).on ? settle('traffic', fetchTrips(settings.places, settings.homeAddress || env.HOME_ADDRESS, env.GOOGLE_MAPS_KEY, env.DASH_KV, settings.timezone), []) : Promise.resolve([]),
     settle('photos', Promise.all([listPhotos(env.PHOTOS), listAlbumPhotos(settings.photos.albums || [], env.DASH_KV)]).then(([a, b]) => [...a, ...b]), []),
-    env.DASH_KV ? env.DASH_KV.get('message', 'json').catch(() => null) as Promise<{ text: string; until?: string } | null> : Promise.resolve(null)
+    env.DASH_KV ? env.DASH_KV.get(`message:${boardId}`, 'json').catch(() => null) as Promise<{ text: string; until?: string } | null> : Promise.resolve(null)
   ]);
   errors.push(...cal.errors);
 

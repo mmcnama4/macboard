@@ -133,7 +133,11 @@ svg { display: block; }
 
 /* Bottom */
 .row4 { flex: 1; display: flex; gap: 22px; min-height: 0; }
-.photo { width: 520px; height: 100%; border-radius: 28px; background: var(--slot) center/cover no-repeat; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; color: var(--sub); font-size: 17px; font-weight: 600; transition: background-image 1s; }
+.photo { width: 520px; height: 100%; border-radius: 28px; background: var(--slot); position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; color: var(--sub); font-size: 17px; font-weight: 600; }
+.photo .slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s ease; }
+.photo .slide.on { opacity: 1; }
+.photo .fg, .photo .bg { position: absolute; inset: 0; background: center/contain no-repeat; }
+.photo .bg { background-size: cover; filter: blur(28px) brightness(.75) saturate(1.1); transform: scale(1.15); }
 .right { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
 .traffic { flex: 1; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .traffic .th { display: flex; justify-content: space-between; align-items: center; }

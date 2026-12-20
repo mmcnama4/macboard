@@ -1,4 +1,5 @@
 import type { Place, Trip } from '../types';
+import { hash } from '../config';
 
 /**
  * Drive times from home with live traffic, via Google's Routes API (needs GOOGLE_MAPS_KEY).
@@ -50,11 +51,11 @@ export async function fetchTrips(
   if (!home || !key || !places.length) return [];
   const sig = home + '|' + places.map((p) => p.label + '=' + p.destination).join('|');
   const maxAge = tripMaxAgeMinutes(now, timezone) * 60_000;
-  const stored = kv ? await kv.get<Stored>('trips', 'json').catch(() => null) : null;
+  const stored = kv ? await kv.get<Stored>('trips:' + hash(sig), 'json').catch(() => null) : null;
   if (stored && stored.sig === sig && now.getTime() - stored.at < maxAge) return stored.trips;
   try {
     const trips = await Promise.all(places.map((p) => lookup(p, home, key)));
-    if (kv) await kv.put('trips', JSON.stringify({ at: now.getTime(), sig, trips } satisfies Stored));
+    if (kv) await kv.put('trips:' + hash(sig), JSON.stringify({ at: now.getTime(), sig, trips } satisfies Stored));
     return trips;
   } catch (e) {
     if (stored && stored.sig === sig) return stored.trips; // show the last good times rather than nothing

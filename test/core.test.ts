@@ -142,3 +142,31 @@ describe('google photos albums', () => {
     expect(isAlbumUrl('https://evil.example.com/x')).toBe(false);
   });
 });
+
+import { applyChanges, forScreen, merge } from '../src/config';
+describe('admin config', () => {
+  const eff = merge({});
+  it('adds a person with a calendar and makes ids and initials', () => {
+    const next = applyChanges({}, {
+      people: [...eff.people, { id: '', name: 'Grandma', color: 'purple' }],
+      calendars: [{ person: 'grandma', label: 'Home', url: 'webcal://example.com/g.ics' }]
+    }, eff);
+    expect(next.people!.at(-1)).toMatchObject({ id: 'grandma', initials: 'G', color: 'purple' });
+    expect(next.calendars![0]).toMatchObject({ id: 'home', person: 'grandma', url: 'https://example.com/g.ics' });
+    expect(merge(next).personRules[0].pattern).toContain('Matt');
+  });
+  it('rejects a calendar without a person or a bad link', () => {
+    expect(() => applyChanges({}, { calendars: [{ person: 'nobody', url: 'https://x/y.ics' }] }, eff)).toThrow(/needs a person/);
+    expect(() => applyChanges({}, { calendars: [{ person: 'matt', url: 'ftp://x' }] }, eff)).toThrow(/https/);
+  });
+  it('validates places, zoom and time zones', () => {
+    const next = applyChanges({}, { traffic: { homeAddress: '1 Main St', places: [{ label: 'Gym', destination: '2 Elm St' }], zoom: 99 } }, eff);
+    expect(next.trafficMap).toEqual({ zoom: 10 });
+    expect(() => applyChanges({}, { worldClock: [{ city: 'X', tz: 'Mars/Base' }] }, eff)).toThrow(/time zone/);
+  });
+  it('never sends calendar links, home address or albums to a screen', () => {
+    const s = merge(applyChanges({}, { calendars: [{ person: 'matt', url: 'https://secret/ics' }], traffic: { homeAddress: '1 Main', places: [], zoom: 10 }, photos: { albums: ['https://photos.app.goo.gl/abc'], intervalMinutes: 5 } }, eff));
+    const out = JSON.stringify(forScreen(s));
+    expect(out).not.toContain('secret'); expect(out).not.toContain('1 Main'); expect(out).not.toContain('goo.gl');
+  });
+});
