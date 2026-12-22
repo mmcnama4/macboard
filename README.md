@@ -120,6 +120,31 @@ What the script sets up:
 - **`--kiosk`:** redoes just the kiosk session (pointer, startup) without the boot logo rebuild.
 - **`--lock`:** makes the card read-only (overlay). Undo with `sudo raspi-config nonint do_overlayfs 1 && sudo reboot`. Admin page changes keep working while locked; changes on the Pi itself are lost at reboot.
 
+### Locking and unlocking the card
+
+The screen's card is **locked** (read-only) so everyday use doesn't wear it out. While locked, anything changed on the Pi itself is kept in memory only and wiped at the next reboot, including the nightly 3:30 AM one.
+
+**No unlock needed** for anything in the admin page or anything deployed to the dashboard (layout, calendars, settings, photos). All of that comes from the cloud.
+
+**Unlock only to change the Pi itself:** re-running the setup script with a new version (`--splash`, `--kiosk`, rotation), installing updates, or editing files on it.
+
+```bash
+ssh YOURUSER@macboard.local            # or ssh YOURUSER@macboard over Tailscale
+
+# 1. Unlock (reboots)
+sudo raspi-config nonint do_overlayfs 1 && sudo reboot
+
+# 2. Reconnect and make the change, for example:
+curl -fsSL https://dash.mcnamaras.net/b/SQ5xsKXUhHUMFFtXgsyrUzrG/setup.sh -o ~/setup.sh
+bash ~/setup.sh --kiosk
+sudo reboot
+
+# 3. Lock again (reboots)
+bash ~/setup.sh --lock
+```
+
+To check the current state: `grep -q boot=overlay /proc/cmdline && echo locked || echo unlocked`. The same switch is also in the menu: `sudo raspi-config`, then Performance Options, then Overlay File System.
+
 The script is served from each screen's link (`public/setup.sh` is a copy of `pi/setup.sh`; the npm scripts refresh it, and both are committed). It's written for current Raspberry Pi OS, including the Debian 13 based release, where labwc is the only desktop.
 
 ## Development
