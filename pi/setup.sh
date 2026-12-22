@@ -83,6 +83,39 @@ PY
   printf 'XCURSOR_THEME=macboard-hidden\nXCURSOR_SIZE=24\n' >> "$ENVF"
 }
 
+# The 2-minute screen check: on/off schedule, and keeps the rotation right after the monitor wakes.
+install_screen_check() {
+sudo tee /usr/local/bin/macboard-screen >/dev/null <<'EOF'
+#!/usr/bin/env bash
+# Turns the display off or on to match the schedule (and on/off buttons) in the admin page.
+source /etc/macboard.conf
+export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}"
+WANT="$(curl -fsS -m 10 "${MACBOARD_URL}api/screen" | jq -r '.on' 2>/dev/null || echo unknown)"
+[[ "$WANT" == "true" || "$WANT" == "false" ]] || exit 0
+OUT="$(wlr-randr 2>/dev/null | awk '/^[A-Za-z]/{print $1; exit}')"
+[[ -n "$OUT" ]] || exit 0
+ENABLED="$(wlr-randr 2>/dev/null | awk -v o="$OUT" '$1==o{f=1} f&&/Enabled:/{print $2; exit}')"
+if [[ "$WANT" == "false" && "$ENABLED" == "yes" ]]; then
+  wlr-randr --output "$OUT" --off
+elif [[ "$WANT" == "true" ]]; then
+  if [[ "$ENABLED" != "yes" ]]; then
+    wlr-randr --output "$OUT" --on --transform "$MACBOARD_TRANSFORM"
+    sleep 5   # the monitor reconnects as it wakes, which can reset the rotation
+  fi
+  # Keep the rotation right: re-apply it whenever it has been reset.
+  for _ in 1 2 3; do
+    OUT="$(wlr-randr 2>/dev/null | awk '/^[A-Za-z]/{print $1; exit}')"
+    CUR="$(wlr-randr 2>/dev/null | awk -v o="$OUT" '$1==o{f=1} f&&/Transform:/{print $2; exit}')"
+    [[ -z "$OUT" || "$CUR" == "$MACBOARD_TRANSFORM" ]] && break
+    wlr-randr --output "$OUT" --transform "$MACBOARD_TRANSFORM"
+    sleep 2
+  done
+fi
+EOF
+sudo chmod 755 /usr/local/bin/macboard-screen
+}
+
 # The kiosk: a bare labwc session that shows only the logo and the dashboard.
 # Raspberry Pi OS's own session also starts its desktop and menu bar, which flash
 # before the browser covers them, so we log straight into plain labwc instead.
@@ -143,6 +176,7 @@ EOF
   sudo chmod 755 /usr/local/bin/macboard-kiosk
 
   hide_cursor
+  install_screen_check
 
   # Our session's whole startup list: turn the screen, logo background, dashboard.
   mkdir -p "$HOME/.config/labwc"
@@ -299,24 +333,7 @@ echo "==> Kiosk: log straight into the dashboard"
 install_kiosk
 
 echo "==> Screen sleep schedule (asks the dashboard every 2 minutes)"
-sudo tee /usr/local/bin/macboard-screen >/dev/null <<'EOF'
-#!/usr/bin/env bash
-# Turns the display off or on to match the schedule (and on/off buttons) in the admin page.
-source /etc/macboard.conf
-export XDG_RUNTIME_DIR="/run/user/$(id -u)"
-export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}"
-WANT="$(curl -fsS -m 10 "${MACBOARD_URL}api/screen" | jq -r '.on' 2>/dev/null || echo unknown)"
-[[ "$WANT" == "true" || "$WANT" == "false" ]] || exit 0
-OUT="$(wlr-randr 2>/dev/null | awk '/^[A-Za-z]/{print $1; exit}')"
-[[ -n "$OUT" ]] || exit 0
-ENABLED="$(wlr-randr 2>/dev/null | awk -v o="$OUT" '$1==o{f=1} f&&/Enabled:/{print $2; exit}')"
-if [[ "$WANT" == "false" && "$ENABLED" == "yes" ]]; then
-  wlr-randr --output "$OUT" --off
-elif [[ "$WANT" == "true" && "$ENABLED" != "yes" ]]; then
-  wlr-randr --output "$OUT" --on --transform "$MACBOARD_TRANSFORM"
-fi
-EOF
-sudo chmod 755 /usr/local/bin/macboard-screen
+install_screen_check
 
 mkdir -p "$HOME/.config/systemd/user"
 cat > "$HOME/.config/systemd/user/macboard-screen.service" <<'EOF'
