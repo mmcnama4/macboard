@@ -212,6 +212,7 @@
     const forced = new URLSearchParams(location.search).get('theme');
     const dark = forced ? forced === 'dark' : (mins >= start || mins < sunrise);
     const theme = dark ? 'dark' : 'light';
+    if (!forced) { try { localStorage.setItem('macboard-theme', theme); } catch { /* storage off */ } }
     if (document.documentElement.dataset.theme !== theme) {
       document.documentElement.dataset.theme = theme;
       themeMap();

@@ -9,7 +9,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
-<script>try{if(sessionStorage.getItem('macboard-quiet'))document.documentElement.classList.add('quiet')}catch(e){}</script>
+<!-- Before anything is drawn: reuse the last day/night mode, so reloads don't flash light then dark. -->
+<style>html{background:#F1F2F5}html[data-theme="dark"]{background:#0B0D12}</style>
+<script>try{var h=document.documentElement,f=new URLSearchParams(location.search).get('theme'),t=f||localStorage.getItem('macboard-theme');if(t==='dark'||t==='light')h.dataset.theme=t;if(sessionStorage.getItem('macboard-quiet'))h.classList.add('quiet')}catch(e){}</script>
 </head>
 <body>
 <!-- Shown until the first data arrives, so startup reads as one macboard screen. -->
