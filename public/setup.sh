@@ -50,9 +50,21 @@ apt-cache show chromium >/dev/null 2>&1 || CHROMIUM_PKG=chromium-browser
 sudo apt-get install -y "$CHROMIUM_PKG" wlr-randr curl jq
 
 echo "==> Desktop auto-login, Wayland (labwc), no screen blanking"
-sudo raspi-config nonint do_boot_behaviour B4   # desktop, auto-login
-sudo raspi-config nonint do_wayland W3 2>/dev/null || true   # labwc where supported
-sudo raspi-config nonint do_blanking 1 2>/dev/null || true   # disable blanking
+RC="$(command -v raspi-config)"
+sudo raspi-config nonint do_boot_behaviour B4 </dev/null >/dev/null 2>&1 || true   # desktop, auto-login
+# Older Raspberry Pi OS offers X11/Wayfire/labwc; newer releases are labwc only and have no W3.
+if grep -q '"W3"\|W3)' "$RC" 2>/dev/null; then
+  sudo raspi-config nonint do_wayland W3 </dev/null >/dev/null 2>&1 || true
+fi
+sudo raspi-config nonint do_blanking 1 </dev/null >/dev/null 2>&1 || true   # disable blanking
+# Make sure auto-login really took (option codes differ between releases).
+if [[ -f /etc/lightdm/lightdm.conf ]] && ! grep -q "^autologin-user=$USER" /etc/lightdm/lightdm.conf; then
+  sudo sed -i "s/^#\?autologin-user=.*/autologin-user=$USER/" /etc/lightdm/lightdm.conf
+  grep -q "^autologin-user=" /etc/lightdm/lightdm.conf || printf '[Seat:*]\nautologin-user=%s\n' "$USER" | sudo tee -a /etc/lightdm/lightdm.conf >/dev/null
+fi
+if [[ -f /etc/lightdm/lightdm.conf ]] && grep -q "^#\?user-session=" /etc/lightdm/lightdm.conf && [[ -f /usr/share/wayland-sessions/labwc.desktop ]]; then
+  sudo sed -i "s/^#\?user-session=.*/user-session=labwc/; s/^#\?autologin-session=.*/autologin-session=labwc/" /etc/lightdm/lightdm.conf
+fi
 
 echo "==> Saving settings to /etc/macboard.conf"
 sudo tee /etc/macboard.conf >/dev/null <<EOF
