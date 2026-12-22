@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # macboard kiosk setup for the DAKboard Wall Display v2 Plus (or any Raspberry Pi + screen).
 # Run on the Pi, as the normal user (not root), on a fresh Raspberry Pi OS (64-bit, with desktop).
-# Copy this file onto the memory card's boot partition after flashing (see pi/CHECKLIST.md), then over SSH:
+# See pi/CHECKLIST.md. Over SSH on the Pi:
 #
-#   bash /boot/firmware/setup.sh --url https://dash.mcnamaras.net/b/SCREEN_ID/ --rotate 90 --tailscale
+#   curl -fsSL https://dash.mcnamaras.net/b/SCREEN_ID/setup.sh -o ~/setup.sh
+#   bash ~/setup.sh --url https://dash.mcnamaras.net/b/SCREEN_ID/ --rotate 90 --tailscale
+#   bash ~/setup.sh --splash && sudo reboot
 #
 # Options:
 #   --url URL        This screen's private link, from the admin page at dash.mcnamaras.net
@@ -355,4 +357,4 @@ fi
 
 echo
 echo "All set. Reboot to start the dashboard:  sudo reboot"
-echo "When everything looks right, protect the memory card:  bash setup.sh --lock"
+echo "Next: bash ~/setup.sh --splash  (boot logo), then when everything looks right:  bash ~/setup.sh --lock"

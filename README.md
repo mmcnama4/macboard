@@ -1,18 +1,9 @@
 # macboard
 
-The McNamara family wall dashboard.
+The McNamara family wall dashboard, running on the old DAKboard Wall Display v2 Plus and hosted on Cloudflare Workers.
 
-- **dash.mcnamaras.net** is the admin page (Google sign-in through Cloudflare Access, Matt and Mari): screens and their links, messages, schedule, on/off and refresh.
-- **dash.mcnamaras.net/b/&lt;screen id&gt;/** is each wall screen. The long random id is the key, so the screen needs no sign-in.
-
-- **Clock and world clock** (Paris, Los Angeles, Skopje, Hong Kong, Kuala Lumpur)
-- **Weather**: today in detail plus 7 days, from Open-Meteo (free, no key)
-- **Calendar**: today's agenda, tomorrow, the week, color-coded by person, with icons for Precision Colors and No Cold Feet events
-- **Birthdays** strip and automatic **heads-up messages** (family all-day events, birthdays, District 27 days off, holidays, NWS weather alerts)
-- **Traffic**: live Google traffic map styled to match the theme, plus drive times to the Loop, O'Hare, the office and the parents (Google Routes API)
-- **Markets**: BTC and the S&P 500 over 30 days
-- **Photo album** from a Cloudflare R2 bucket
-- **Night mode** from sunset (or 8 PM) to sunrise, and a screen **sleep schedule** the Pi follows
+- **dash.mcnamaras.net** is the admin page: Google sign-in through Cloudflare Access (Matt and Mari). Each screen is a tab with its own settings.
+- **dash.mcnamaras.net/b/&lt;screen id&gt;/** is a wall screen. The long random id is the key, so the screen needs no sign-in. The Kitchen/Office screen is `SQ5xsKXUhHUMFFtXgsyrUzrG`.
 
 | Day | Night |
 |---|---|
@@ -20,105 +11,132 @@ The McNamara family wall dashboard.
 
 *(Preview mode with sample data.)*
 
+## What's on the screen
+
+Top to bottom, the same order as the admin page:
+
+- **Clock and date** for the home city, with a **message bar** under the date (your own message, or automatic heads-ups)
+- **World clock**: up to 5 cities
+- **Weather**: today in detail plus 7 days (Open-Meteo, free). Moon icons after sunset.
+- **Calendar**
+  - Birthdays strip, a **Today** list (one third) and the **week** (two thirds)
+  - Week shows Sun–Sat, Mon–Fri (next week's on weekends), or the next 5 days
+  - Week style: **List** (with each event's length, like "1h 30m") or **Time grid** (Google Calendar style: events at their times, height shows length, overlaps cascade, red now line)
+  - Color-coded by person, with icons for Precision Colors (drop) and No Cold Feet (sock) events
+  - The same event on two calendars shows once
+- **Photos** from Google Photos shared albums. Photos close to the frame's shape fill it; others show whole over a blurred copy of themselves. Crossfades.
+- **Traffic**: live Google traffic map in the dashboard's colors, fitted to home and every place (or centered on home), thin lines by default. Drive times to each place (Google Routes API).
+- **Markets**: two symbols (BTC and the S&P 500 by default) over 30 days
+- **Night mode** from sunset (or 8 PM), and a screen **sleep schedule**
+- A small macboard logo in the bottom-right corner. No mouse pointer.
+
+Automatic messages (each can be turned off): family all-day events (3 days ahead), birthdays, District 27 days off, US holidays, National Weather Service alerts.
+
 ## How it fits together
 
 ```
-Raspberry Pi ── Chromium kiosk ──> dash.mcnamaras.net/b/<id>/   (Cloudflare Worker)
-     │                                ├── api/dashboard  everything the screen shows
-     └── every 2 min: api/screen       ├── api/ping       reload on deploy or "Refresh now"
-                                      └── api/screen     on or off right now
-Phone/laptop ── Google sign-in ──> dash.mcnamaras.net  (admin page + /api/admin/*)
-config/settings.json holds people, calendars, places; KV holds screens and admin changes.
+Raspberry Pi ── Chromium kiosk ──> dash.mcnamaras.net/b/<id>/        (Cloudflare Worker "macboard")
+     │                                ├── api/dashboard   everything the screen shows
+     │                                ├── api/ping        every 30 s: reload on deploy or "Refresh now"
+     └── every 2 min: api/screen       ├── api/screen      on or off right now
+                                      ├── setup.sh        the Pi setup script
+                                      └── splash/*.png    boot logo and loading logo
+Phone/laptop ── Google sign-in ──> dash.mcnamaras.net (admin page + /api/admin/*)
 ```
 
-Secrets (calendar addresses, home address, keys) are Cloudflare secrets, never in this repo.
+- **Hosting:** Cloudflare account mmcnama4@gmail.com (not the Precision Colors account), zone `mcnamaras.net`. Workers Builds deploys every push to `main` of github.com/mmcnama4/macboard. `workers_dev` and preview URLs are off, so the only way in is the custom domain.
+- **Settings:** `config/settings.json` is the starting point. Everything saved in the admin page is stored per screen in KV (`config:<screen id>`), whole sections at a time. New screens copy the current screen's settings.
+- **KV (`DASH_KV`):** screens (`boards`), per-screen settings and messages, on/off and refresh flags, last-seen times, cached drive times and place positions (`trips:*`, `geo:*`), cached album photo lists (`album:*`).
+- **Privacy:** screens never receive calendar links, the home address or album links. Those stay in KV or Cloudflare secrets. Nothing secret is in this repo.
 
-## First-time Cloudflare setup
+### Calendars and the CPU limit
 
-Needs Node 20+ and the `mcnamaras.net` zone in your Cloudflare account.
+The free Workers plan gives each request about 10 ms of CPU. A personal Google calendar with years of history is megabytes of iCal and blew through that, so:
+
+- `src/sources/ics.ts` is a small iCal reader (replaced ical.js). It skims each event with plain string search and only fully reads events near the requested window. It handles all-day, UTC and TZID times, RRULE (DAILY, WEEKLY, MONTHLY, YEARLY with INTERVAL, COUNT, UNTIL, BYDAY incl. 1SA/-1FR, BYMONTHDAY, BYMONTH, BYSETPOS, WKST), EXDATE, moved or cancelled occurrences and DURATION. It gave the same events as ical.js on the real feeds.
+- Each calendar is parsed in its own Worker invocation (the `SELF` service binding, protected by the `INTERNAL_KEY` secret), so one huge feed can't fail the screen request.
+- Each feed's parsed events are cached for 15 minutes in the Cache API, and the last copy is kept for a day and shown if a refresh fails.
+
+### Drive times and Google costs
+
+Every drive-time lookup is a billable Routes API request, so results are shared by all screens (KV), refreshed every 20 minutes at weekday rush hours (6–9 AM, 3–7 PM) and hourly otherwise, and skipped while the screen sleeps. That's roughly 3,800 requests a month. Check current Google pricing and keep a budget alert on the project.
+
+## Cloudflare setup (already done; for rebuilding)
 
 ```bash
 npm install
 npx wrangler login
+npx wrangler kv namespace create DASH_KV     # id goes in wrangler.jsonc
 
-# One-time resources
-npx wrangler r2 bucket create dash-photos
-npx wrangler kv namespace create DASH_KV     # paste the printed id into wrangler.jsonc
-
-# Secrets
-npx wrangler secret put CALENDAR_URLS        # see below
-npx wrangler secret put HOME_ADDRESS         # street address, start point for drive times
-npx wrangler secret put GOOGLE_MAPS_KEY      # optional; Routes API key for drive times
-npx wrangler secret put GOOGLE_MAPS_BROWSER_KEY  # optional; Maps JavaScript API key for the live traffic map
-
+npx wrangler secret put GOOGLE_MAPS_BROWSER_KEY  # Maps JavaScript API key, for the traffic map
+npx wrangler secret put GOOGLE_MAPS_KEY          # Routes API key, for drive times (server only)
+npx wrangler secret put INTERNAL_KEY             # any long random string (openssl rand -hex 24)
 npm run deploy
 ```
 
-Admin sign-in: a Cloudflare Access application for `dash.mcnamaras.net` (Household policy), plus a Bypass application for `dash.mcnamaras.net/b`. Put the admin application's audience tag in `ACCESS_AUD` in `wrangler.jsonc`. The Worker checks the Access token itself, and `workers_dev` is off so there's no way around it.
+Optional fallbacks, used only until the admin page has saved its own values: `CALENDAR_URLS` (JSON of calendar id to iCal link) and `HOME_ADDRESS`.
 
-### CALENDAR_URLS
+**Admin sign-in:** a Cloudflare Access application "macboard admin" for `dash.mcnamaras.net` (Household policy, Google login), plus a Bypass application "macboard screens (open)" for `dash.mcnamaras.net/b`. The admin application's audience tag is `ACCESS_AUD` in `wrangler.jsonc`. The Worker checks the Access token itself.
 
-A JSON object mapping each calendar `id` in `config/settings.json` to its **secret iCal address**:
-
-```json
-{
-  "matt": "https://calendar.google.com/calendar/ical/.../private-.../basic.ics",
-  "pc": "https://calendar.google.com/calendar/ical/.../basic.ics",
-  "ncf": "https://...",
-  "mari": "https://...",
-  "family": "https://...",
-  "birthdays": "https://..."
-}
-```
-
-Where to find it: Google Calendar on the web → Settings → pick the calendar → **Integrate calendar** → **Secret address in iCal format**. For Google Workspace accounts (Precision Colors, No Cold Feet), the admin console has to allow external sharing for the secret address to appear. The US holidays calendar is public and already set in `settings.json`.
-
-Changes to a calendar usually show up within a few minutes.
-
-### Google Maps key (drive times)
-
-Google Cloud Console → create a project → enable **Routes API** → create an API key restricted to the Routes API. Drive times refresh every 10 minutes and only while the screen is awake (about 4 routes x 6 per hour x 16.5 hours a day). Check current Routes API pricing and set a budget alert.
-
-### Traffic map
-
-The map uses the Maps JavaScript API with the traffic layer, with custom day and night styles matched to the dashboard (points of interest, transit and small-street labels hidden). Center and zoom are `trafficMap` in `settings.json`. The browser key is sent to the page, so restrict it in Google Cloud to the `dash.mcnamaras.net/*` referrer. Without a key, a simple drawn map is shown instead.
-
-### Photos
-
-Upload to the `dash-photos` bucket in the Cloudflare dashboard (R2 → dash-photos → Upload), or:
-
-```bash
-npx wrangler r2 object put dash-photos/beach-2026.jpg --file ./beach-2026.jpg --remote
-```
-
-The screen shuffles them and changes every 10 minutes. Landscape photos fit best.
+**Google Cloud** (project "Dak Board Maps"): the browser key "Dakboard Traffic Map API" for the map, and "macboard Routes (server)", restricted to the Routes API, for drive times.
 
 ## Changing things
 
-Everything you'd normally tweak is in **`config/settings.json`**: people and colors, which calendars belong to whom, calendar icons, world clock cities, drive-time places, market symbols, night mode start, sleep and wake times, message sources. Edit, then `npm run deploy`. The screen notices the new version and reloads itself.
+Almost everything is in the admin page, per screen:
 
-Kids' events on the shared family calendar are matched by title: `Jake - Lego club` shows in Jake's color as "Lego club", and anything with "kids" in it goes to both (see `personRules`).
+- Screen name, link (copy and open icons), reload now, display on schedule, always on or off
+- Home city (sets the clock, weather and sunset) and world clock cities, picked from a city search
+- Message under the date, with an optional end date, and the automatic message sources
+- People (name, color) and their calendars: tap a person, paste each calendar's **Secret address in iCal format** (Google Calendar → Settings → the calendar → Integrate calendar), choose an icon. Birthdays and holidays have their own chip.
+- Week grid (Sun–Sat, Mon–Fri, next 5 days) and week style (List or Time grid)
+- Google Photos shared album links and how often the photo changes
+- Drive-time start address and places, what the map shows, thin or regular traffic lines
+- Market symbols (Yahoo Finance symbols like BTC-USD, ^GSPC, AAPL)
+- Night mode start and sleep/wake times
 
-One-off messages, the sleep schedule, night mode, message sources, screen on/off and refresh are all in the admin page.
+Changes reach the screen within 5 minutes; code deploys and "Refresh now" reload it within 30 seconds (without the logo flash).
 
-School days off for District 27 are in `data/school-nb27.json`. Update once a year from the district calendar.
+Still in code: titles like `Jake - Lego club` go on that person's color with the name removed (made from each person's name automatically, plus `personRules` in `settings.json`), and **District 27 days off** in `data/school-nb27.json` (update once a year from the district calendar).
 
 ## The wall screen
 
-See **[pi/CHECKLIST.md](pi/CHECKLIST.md)**: flash a new card, swap it into the DAKboard display, run `pi/setup.sh`.
+Full steps: **[pi/CHECKLIST.md](pi/CHECKLIST.md)**. In short, on a fresh Raspberry Pi OS (64-bit, desktop) card, over SSH:
+
+```bash
+curl -fsSL https://dash.mcnamaras.net/b/SCREEN_ID/setup.sh -o ~/setup.sh
+bash ~/setup.sh --url https://dash.mcnamaras.net/b/SCREEN_ID/ --rotate 90 --tailscale
+bash ~/setup.sh --splash
+sudo reboot
+bash ~/setup.sh --lock        # last, once everything looks right
+```
+
+What the script sets up:
+
+- **Kiosk session:** logs straight into a bare labwc session (no Raspberry Pi desktop or menu bar). It rotates the screen first, shows the logo as the background (swaybg), and opens Chromium on a small local logo page that hands over to the dashboard once the network is up. Chromium restarts if it ever quits.
+- **No mouse pointer:** an invisible pointer theme (`~/.icons/macboard-hidden`, set in `~/.config/labwc/environment`). Delete that environment file and reboot to get the pointer back.
+- **Sleep schedule:** a timer asks `api/screen` every 2 minutes and turns the display off or on (wlr-randr).
+- **Upkeep:** nightly reboot at 3:30 AM, system logs kept in memory, optional Tailscale (`--tailscale`, Tailscale SSH on, hostname `macboard`; disable key expiry for it in the Tailscale admin console).
+- **`--splash`:** macboard boot screen. Turns off the rainbow square, quiets the startup text and logos, installs a Plymouth theme showing the logo (pre-turned to match the screen rotation, `--splash-rotate` to override) and rebuilds the startup image. Undo lines are printed at the end.
+- **`--kiosk`:** redoes just the kiosk session (pointer, startup) without the boot logo rebuild.
+- **`--lock`:** makes the card read-only (overlay). Undo with `sudo raspi-config nonint do_overlayfs 1 && sudo reboot`. Admin page changes keep working while locked; changes on the Pi itself are lost at reboot.
+
+The script is served from each screen's link (`public/setup.sh` is a copy of `pi/setup.sh`; the npm scripts refresh it, and both are committed). It's written for current Raspberry Pi OS, including the Debian 13 based release, where labwc is the only desktop.
 
 ## Development
 
 ```bash
-npm run demo        # local preview with sample data: admin at http://localhost:8787, screen at /b/demo00000000000000000000/
-npm run dev         # local, with real data (needs a .dev.vars file with the secrets)
-npm test            # calendar parsing and message tests
+npm run demo        # sample data, no sign-in: admin at http://localhost:8787, screen at /b/demo00000000000000000000/
+npm run dev         # local with real data (needs .dev.vars, see .dev.vars.example)
+npm test            # iCal reader, messages, traffic timing, photos, admin settings rules
 npm run typecheck
 ```
 
-Add `?theme=dark` or `?theme=light` to the address to preview a theme.
+Add `?theme=dark` or `?theme=light` to a screen address to preview a theme.
 
-## Next
+Logo and design mockups live on the design canvas "Family wall dashboard directions" (Logo A, Layout tiles, is the one in use). The boot and loading images in `public/splash/` are rendered from it with Plus Jakarta Sans 800: logo mark `#3B82F6`, `#F97316`, `#14B8A6` on `#0B0D12`.
 
-- Edit people, calendars and places from the admin page
+## Ideas
+
+- Admin rotation setting and a landscape layout, if a second screen goes up differently
 - District 27 calendar feed if the district publishes one
+- Remove the brief black flash between the local logo page and the dashboard

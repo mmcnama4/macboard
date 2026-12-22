@@ -5,8 +5,8 @@
   "type": "module",
   "description": "Family wall dashboard for dash.mcnamaras.net",
   "scripts": {
-    "dev": "cp pi/setup.sh public/setup.sh && wrangler dev",
-    "demo": "cp pi/setup.sh public/setup.sh && wrangler dev --var DEMO:1",
+    "dev": "cp pi/setup.sh public/setup.sh && wrangler dev --var ACCESS_AUD:",
+    "demo": "cp pi/setup.sh public/setup.sh && wrangler dev --var DEMO:1 --var ACCESS_AUD:",
     "deploy": "cp pi/setup.sh public/setup.sh && wrangler deploy",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

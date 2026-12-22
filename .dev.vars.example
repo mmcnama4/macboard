@@ -1,5 +1,9 @@
 # Copy to .dev.vars for `npm run dev` with real data. Never commit .dev.vars.
-DASH_TOKEN=change-me
-CALENDAR_URLS={"family":"https://calendar.google.com/calendar/ical/.../basic.ics"}
-HOME_ADDRESS=123 Example St, Northbrook, IL 60062
+# Calendars, home address and places can also be set in the admin page (stored in KV).
+GOOGLE_MAPS_BROWSER_KEY=
 GOOGLE_MAPS_KEY=
+# Optional fallbacks, used until the admin page has saved its own values:
+CALENDAR_URLS={"family":"https://calendar.google.com/calendar/ical/.../private-.../basic.ics"}
+HOME_ADDRESS=123 Example St, Northbrook, IL 60062
+# Leave INTERNAL_KEY empty locally: calendars are then parsed in the same request.
+INTERNAL_KEY=
