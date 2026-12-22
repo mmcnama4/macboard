@@ -11,6 +11,7 @@
 #   --tailscale      Also install Tailscale for remote access (you approve it in the browser)
 #   --splash         macboard logo at boot, then straight to the dashboard (no Pi desktop or menu bar)
 #                    (run after setup, before --lock; reuses the saved link and rotation)
+#   --kiosk          Redo just the screen session (pointer, startup), keeping the saved link
 #   --splash-rotate DEG   Only if the boot logo shows sideways or upside down: 0, 90, 180 or 270
 #   --lock           Last step only: make the memory card read-only to protect it from wear
 set -euo pipefail
@@ -20,6 +21,7 @@ ROTATE="90"
 TAILSCALE=0
 LOCK=0
 SPLASH=0
+KIOSK=0
 SPLASH_ROTATE=""
 ROTATE_SET=0
 while [[ $# -gt 0 ]]; do
@@ -27,6 +29,7 @@ while [[ $# -gt 0 ]]; do
     --url) URL="$2"; shift 2 ;;
     --rotate) ROTATE="$2"; ROTATE_SET=1; shift 2 ;;
     --splash) SPLASH=1; shift ;;
+    --kiosk) KIOSK=1; shift ;;
     --splash-rotate) SPLASH_ROTATE="$2"; shift 2 ;;
     --tailscale) TAILSCALE=1; shift ;;
     --lock) LOCK=1; shift ;;
@@ -46,6 +49,37 @@ if [[ $LOCK -eq 1 ]]; then
   echo "==> Done. Rebooting in 5 seconds."
   sleep 5; sudo reboot
 fi
+
+# No mouse pointer: an invisible pointer theme (every cursor is one transparent pixel).
+hide_cursor() {
+  local THEME_DIR="$HOME/.icons/macboard-hidden"
+  mkdir -p "$THEME_DIR/cursors"
+  printf '[Icon Theme]\nName=macboard-hidden\nComment=Invisible pointer for the wall screen\n' > "$THEME_DIR/index.theme"
+  python3 - "$THEME_DIR/cursors/left_ptr" <<'PY'
+import struct, sys
+# Xcursor file with one 1x1 fully transparent image (sizes 24 and 48 point at the same pixel).
+images = [24, 48]
+header = 16
+toc = 12 * len(images)
+chunk = 36 + 4  # image header + one ARGB pixel
+out = b'Xcur' + struct.pack('<III', header, 0x10000, len(images))
+for i, size in enumerate(images):
+    out += struct.pack('<III', 0xfffd0002, size, header + toc + i * chunk)
+for size in images:
+    out += struct.pack('<IIIIIIIII', 36, 0xfffd0002, size, 1, 1, 1, 0, 0, 0) + struct.pack('<I', 0)
+open(sys.argv[1], 'wb').write(out)
+PY
+  local n
+  for n in default arrow top_left_arrow pointer hand1 hand2 text xterm ibeam watch wait progress \
+           left_ptr_watch crosshair cross move grabbing grab not-allowed help question_arrow \
+           col-resize row-resize all-scroll e-resize w-resize n-resize s-resize; do
+    ln -sf left_ptr "$THEME_DIR/cursors/$n"
+  done
+  local ENVF="$HOME/.config/labwc/environment"
+  mkdir -p "$(dirname "$ENVF")"; touch "$ENVF"
+  sed -i '/^XCURSOR_THEME=/d; /^XCURSOR_SIZE=/d' "$ENVF"
+  printf 'XCURSOR_THEME=macboard-hidden\nXCURSOR_SIZE=24\n' >> "$ENVF"
+}
 
 # The kiosk: a bare labwc session that shows only the logo and the dashboard.
 # Raspberry Pi OS's own session also starts its desktop and menu bar, which flash
@@ -106,6 +140,8 @@ done
 EOF
   sudo chmod 755 /usr/local/bin/macboard-kiosk
 
+  hide_cursor
+
   # Our session's whole startup list: turn the screen, logo background, dashboard.
   mkdir -p "$HOME/.config/labwc"
   printf '%s\n' '# macboard kiosk session (written by setup.sh)' \
@@ -142,6 +178,14 @@ hide_panel() {
     done
   done
 }
+
+if [[ $KIOSK -eq 1 ]]; then
+  [[ -f /etc/macboard.conf ]] || { echo "Run the main setup first."; exit 1; }
+  echo "==> Redoing the kiosk session"
+  install_kiosk
+  echo; echo "Done. Reboot to apply:  sudo reboot"
+  exit 0
+fi
 
 if [[ $SPLASH -eq 1 ]]; then
   # Reuse the link and rotation saved by the main setup unless given again.
