@@ -14,7 +14,7 @@ import { applyChanges, COLORS, forScreen, geocode, getOverride, Invalid, loadSet
 
 type EnvWithVersion = Env & { CF_VERSION?: { id: string } };
 
-const ASSET_RE = /^(app\.js|styles\.css)$/;
+const ASSET_RE = /^(app\.js|styles\.css|setup\.sh)$/;
 const DEMO_ID = 'demo00000000000000000000';
 
 export default {
