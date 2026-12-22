@@ -19,6 +19,18 @@
   }
   window.addEventListener('resize', fit);
 
+  // Reloads for updates or "Refresh now" skip the startup logo, so the board doesn't flash.
+  function quietReload() {
+    try { sessionStorage.setItem('macboard-quiet', '1'); } catch { /* storage off: logo shows, harmless */ }
+    location.reload();
+  }
+  try {
+    if (sessionStorage.getItem('macboard-quiet')) {
+      sessionStorage.removeItem('macboard-quiet');
+      document.getElementById('boot')?.remove();
+    }
+  } catch { /* ignore */ }
+
   // ---------- time helpers ----------
   const tz = () => data?.settings.timezone || 'America/Chicago';
   const fmt = (d, opts, zone = tz()) => new Intl.DateTimeFormat('en-US', { timeZone: zone, ...opts }).format(d);
@@ -508,7 +520,7 @@
       const res = await fetch('api/dashboard', { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const next = await res.json();
-      if (version && next.version !== version && next.version !== 'dev') { location.reload(); return; }
+      if (version && next.version !== version && next.version !== 'dev') { quietReload(); return; }
       version = next.version;
       const first = !data;
       data = next;
@@ -526,8 +538,8 @@
   async function ping() {
     try {
       const p = await fetch('api/ping', { cache: 'no-store' }).then((r) => r.json());
-      if (refreshMark !== null && p.refresh && p.refresh !== refreshMark) { location.reload(); return; }
-      if (version && p.version !== version && p.version !== 'dev') { location.reload(); return; }
+      if (refreshMark !== null && p.refresh && p.refresh !== refreshMark) { quietReload(); return; }
+      if (version && p.version !== version && p.version !== 'dev') { quietReload(); return; }
       refreshMark = p.refresh || '';
     } catch { /* offline; try again later */ }
   }

@@ -189,3 +189,4 @@ html, body, body * { cursor: none !important; }
 #boot svg { width: 16.7vw; height: 16.7vw; flex: none; }
 #boot span { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 800; font-size: 9.63vw; letter-spacing: -0.03em; color: #F3F4F6; line-height: 1; }
 #boot.gone { opacity: 0; pointer-events: none; }
+.quiet #boot { display: none; }
