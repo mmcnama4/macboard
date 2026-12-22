@@ -181,3 +181,11 @@ svg { display: block; }
 .week.timeline .tb.short .tt { font-weight: 700; opacity: .8; flex: none; }
 .week.timeline .now { position: absolute; left: -3px; right: 0; border-top: 2px solid var(--red); z-index: 20; }
 .week.timeline .now::before { content: ''; position: absolute; left: -2px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+
+/* Wall screen: no mouse pointer while the board is up */
+html, body, body * { cursor: none !important; }
+/* Startup logo, same as the boot screen */
+#boot { position: fixed; inset: 0; z-index: 100; background: #0B0D12; display: flex; align-items: center; justify-content: center; gap: 3.15vw; transition: opacity .6s ease; }
+#boot svg { width: 16.7vw; height: 16.7vw; flex: none; }
+#boot span { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 800; font-size: 9.63vw; letter-spacing: -0.03em; color: #F3F4F6; line-height: 1; }
+#boot.gone { opacity: 0; pointer-events: none; }

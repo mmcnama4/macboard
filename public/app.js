@@ -514,7 +514,8 @@
       data = next;
       if (data.errors?.length) console.warn('macboard:', data.errors);
       applyTheme(); renderClock(); renderBanner(); renderWeather(); renderCalendar(); renderTraffic(); renderMarkets();
-      if (first) { nextPhoto(); setInterval(nextPhoto, (data.settings.photos?.intervalMinutes || 10) * 60 * 1000); }
+      if (first) { const b = $('boot'); if (b) { b.classList.add('gone'); setTimeout(() => b.remove(), 800); }
+        nextPhoto(); setInterval(nextPhoto, (data.settings.photos?.intervalMinutes || 10) * 60 * 1000); }
     } catch (e) {
       console.error('macboard load failed', e);
     }
