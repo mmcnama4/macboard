@@ -9,7 +9,7 @@
 #   --url URL        This screen's private link, from the admin page at dash.mcnamaras.net
 #   --rotate DEG     0, 90, 180 or 270. 90 or 270 for portrait (default 90)
 #   --tailscale      Also install Tailscale for remote access (you approve it in the browser)
-#   --splash         Replace the Raspberry Pi boot screen with the macboard logo and hide the menu bar
+#   --splash         macboard logo at boot, then straight to the dashboard (no Pi desktop or menu bar)
 #                    (run after setup, before --lock; reuses the saved link and rotation)
 #   --splash-rotate DEG   Only if the boot logo shows sideways or upside down: 0, 90, 180 or 270
 #   --lock           Last step only: make the memory card read-only to protect it from wear
@@ -47,11 +47,88 @@ if [[ $LOCK -eq 1 ]]; then
   sleep 5; sudo reboot
 fi
 
-# Desktop picture and colors for the stock Raspberry Pi desktop (shown before the dashboard loads).
-write_desktop_conf() {
-  mkdir -p "$(dirname "$1")"
-  printf '%s\n' '[*]' 'wallpaper_mode=fit' 'wallpaper_common=1' "wallpaper=$2" 'desktop_bg=#0b0d12' \
-    'desktop_fg=#f3f4f6' 'desktop_shadow=#0b0d12' 'show_documents=0' 'show_trash=0' 'show_mounts=0' > "$1"
+# The kiosk: a bare labwc session that shows only the logo and the dashboard.
+# Raspberry Pi OS's own session also starts its desktop and menu bar, which flash
+# before the browser covers them, so we log straight into plain labwc instead.
+install_kiosk() {
+  local SHARE=/usr/local/share/macboard
+  sudo mkdir -p "$SHARE"
+  # The logo picture (also used behind the dashboard while it loads).
+  if [[ ! -s "$SHARE/wallpaper.png" ]]; then
+    # shellcheck disable=SC1091
+    local T; T="$(source /etc/macboard.conf; echo "$MACBOARD_TRANSFORM")"
+    local O=portrait; [[ "$T" == normal || "$T" == 180 ]] && O=landscape
+    sudo curl -fsSL "$(source /etc/macboard.conf; echo "$MACBOARD_URL")splash/wallpaper-$O.png" -o "$SHARE/wallpaper.png" || true
+  fi
+
+  # Turn the screen first, before anything is drawn.
+  sudo tee /usr/local/bin/macboard-rotate >/dev/null <<'EOF'
+#!/usr/bin/env bash
+source /etc/macboard.conf
+for _ in $(seq 1 20); do
+  OUT="$(wlr-randr 2>/dev/null | awk '/^[A-Za-z]/{print $1; exit}')"
+  [[ -n "$OUT" ]] && { wlr-randr --output "$OUT" --transform "$MACBOARD_TRANSFORM"; exit 0; }
+  sleep 0.25
+done
+EOF
+  sudo chmod 755 /usr/local/bin/macboard-rotate
+
+  # Local page the browser opens first: the logo until the network is up, then the dashboard.
+  sudo tee "$SHARE/loading.html" >/dev/null <<'EOF'
+<!doctype html>
+<html><head><meta charset="utf-8"><title>macboard</title>
+<style>html,body{margin:0;height:100%;background:#0B0D12;cursor:none;overflow:hidden}
+img{width:100%;height:100%;object-fit:contain;display:block}</style></head>
+<body><img src="wallpaper.png" alt="">
+<script>
+const target = new URLSearchParams(location.search).get('to');
+async function go() {
+  try { await fetch(target + 'api/ping', { mode: 'no-cors', cache: 'no-store' }); location.replace(target); }
+  catch { setTimeout(go, 2000); }
+}
+if (target) go();
+</script></body></html>
+EOF
+
+  sudo tee /usr/local/bin/macboard-kiosk >/dev/null <<'EOF'
+#!/usr/bin/env bash
+# Starts the dashboard full screen and restarts the browser if it ever quits.
+source /etc/macboard.conf
+CHROME="$(command -v chromium || command -v chromium-browser)"
+START="file:///usr/local/share/macboard/loading.html?to=${MACBOARD_URL}"
+while true; do
+  "$CHROME" --kiosk --noerrdialogs --disable-infobars --no-first-run --disable-session-crashed-bubble \
+    --disable-features=Translate,TranslateUI --overscroll-history-navigation=0 --password-store=basic \
+    --check-for-update-interval=31536000 --autoplay-policy=no-user-gesture-required \
+    --default-background-color=ff0b0d12 --ozone-platform=wayland "$START"
+  sleep 5
+done
+EOF
+  sudo chmod 755 /usr/local/bin/macboard-kiosk
+
+  # Our session's whole startup list: turn the screen, logo background, dashboard.
+  mkdir -p "$HOME/.config/labwc"
+  printf '%s\n' '# macboard kiosk session (written by setup.sh)' \
+    '/usr/local/bin/macboard-rotate' \
+    "swaybg -c '#0B0D12' -i $SHARE/wallpaper.png -m fit &" \
+    '/usr/local/bin/macboard-kiosk &' > "$HOME/.config/labwc/autostart"
+
+  # Log straight into plain labwc (no Raspberry Pi desktop or menu bar).
+  local LD=/etc/lightdm/lightdm.conf
+  if [[ -f /usr/share/wayland-sessions/labwc.desktop && -f $LD ]]; then
+    [[ -f "$LD.macboard-backup" ]] || sudo cp "$LD" "$LD.macboard-backup"
+    grep -q '^\[Seat:\*\]' "$LD" || printf '\n[Seat:*]\n' | sudo tee -a "$LD" >/dev/null
+    for kv in "autologin-user=$USER" autologin-session=labwc user-session=labwc; do
+      local k="${kv%%=*}"
+      if grep -q "^$k=" "$LD"; then sudo sed -i "s|^$k=.*|$kv|" "$LD"
+      elif grep -q "^#$k=" "$LD"; then sudo sed -i "0,/^#$k=.*/s||$kv|" "$LD"
+      else sudo sed -i "/^\[Seat:\*\]/a $kv" "$LD"; fi
+    done
+    echo "    Logging straight into the kiosk (undo: sudo cp $LD.macboard-backup $LD)"
+  else
+    echo "    Plain labwc session not found; keeping the Raspberry Pi desktop session."
+    grep -q macboard-kiosk "$HOME/.config/labwc/autostart" || echo '/usr/local/bin/macboard-kiosk &' >> "$HOME/.config/labwc/autostart"
+  fi
 }
 
 # Hide the Raspberry Pi menu bar (it reappears only if a mouse touches the screen edge).
@@ -88,7 +165,7 @@ if [[ $SPLASH -eq 1 ]]; then
   sudo curl -fsSL "${URL}splash/boot-${BOOT_ROT}.png" -o "$THEME/boot.png"
 
   echo "==> Installing the boot screen tools"
-  sudo apt-get install -y plymouth plymouth-themes
+  sudo apt-get install -y plymouth plymouth-themes swaybg
 
   echo "==> No rainbow square at power-on"
   CFG=/boot/firmware/config.txt; [[ -f $CFG ]] || CFG=/boot/config.txt
@@ -124,10 +201,8 @@ if [[ $SPLASH -eq 1 ]]; then
   echo "==> Hide the menu bar"
   hide_panel
 
-  echo "==> Logo as the desktop picture, shown while the dashboard loads"
-  for f in 0 1 HDMI-A-1 HDMI-A-2; do
-    write_desktop_conf "$HOME/.config/pcmanfm/LXDE-pi/desktop-items-$f.conf" "$SHARE/wallpaper.png"
-  done
+  echo "==> Straight from the boot logo to the dashboard (no Raspberry Pi desktop)"
+  install_kiosk
 
   echo
   echo "Done. Reboot to see it:  sudo reboot"
@@ -144,7 +219,7 @@ echo "==> Installing packages"
 sudo apt-get update -y
 CHROMIUM_PKG=chromium
 apt-cache show chromium >/dev/null 2>&1 || CHROMIUM_PKG=chromium-browser
-sudo apt-get install -y "$CHROMIUM_PKG" wlr-randr curl jq
+sudo apt-get install -y "$CHROMIUM_PKG" wlr-randr curl jq swaybg
 
 echo "==> Desktop auto-login, Wayland (labwc), no screen blanking"
 RC="$(command -v raspi-config)"
@@ -174,31 +249,8 @@ EOF
 sudo chmod 640 /etc/macboard.conf
 sudo chgrp "$USER_NAME" /etc/macboard.conf
 
-echo "==> Kiosk launcher"
-sudo tee /usr/local/bin/macboard-kiosk >/dev/null <<'EOF'
-#!/usr/bin/env bash
-# Starts the dashboard full screen and restarts the browser if it ever quits.
-source /etc/macboard.conf
-sleep 3
-OUT="$(wlr-randr 2>/dev/null | awk '/^[A-Za-z]/{print $1; exit}')"
-[[ -n "$OUT" ]] && wlr-randr --output "$OUT" --transform "$MACBOARD_TRANSFORM" || true
-# Wait for the network so the first page load works.
-for _ in $(seq 1 60); do curl -fsS -o /dev/null "${MACBOARD_URL}api/ping" && break; sleep 2; done
-CHROME="$(command -v chromium || command -v chromium-browser)"
-while true; do
-  "$CHROME" --kiosk --noerrdialogs --disable-infobars --no-first-run --disable-session-crashed-bubble \
-    --disable-features=Translate,TranslateUI --overscroll-history-navigation=0 --password-store=basic \
-    --check-for-update-interval=31536000 --autoplay-policy=no-user-gesture-required \
-    --ozone-platform=wayland "$MACBOARD_URL"
-  sleep 5
-done
-EOF
-sudo chmod 755 /usr/local/bin/macboard-kiosk
-
-mkdir -p "$HOME/.config/labwc"
-AUTOSTART="$HOME/.config/labwc/autostart"
-touch "$AUTOSTART"
-grep -q macboard-kiosk "$AUTOSTART" || echo "/usr/local/bin/macboard-kiosk &" >> "$AUTOSTART"
+echo "==> Kiosk: log straight into the dashboard"
+install_kiosk
 
 echo "==> Screen sleep schedule (asks the dashboard every 2 minutes)"
 sudo tee /usr/local/bin/macboard-screen >/dev/null <<'EOF'
