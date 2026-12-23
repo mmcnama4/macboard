@@ -83,7 +83,9 @@ PY
   printf 'XCURSOR_THEME=macboard-hidden\nXCURSOR_SIZE=24\n' >> "$ENVF"
 }
 
-# The 2-minute screen check: on/off schedule, and keeps the rotation right after the monitor wakes.
+# The 2-minute screen check: on/off schedule. It powers the screen down without disconnecting it
+# (wlopm), so the window manager keeps the screen and its rotation; kanshi re-applies the rotation
+# if the monitor ever reconnects anyway.
 install_screen_check() {
 sudo tee /usr/local/bin/macboard-screen >/dev/null <<'EOF'
 #!/usr/bin/env bash
@@ -96,14 +98,21 @@ WANT="$(curl -fsS -m 10 "${MACBOARD_URL}api/screen" | jq -r '.on' 2>/dev/null ||
 OUT="$(wlr-randr 2>/dev/null | awk '/^[A-Za-z]/{print $1; exit}')"
 [[ -n "$OUT" ]] || exit 0
 ENABLED="$(wlr-randr 2>/dev/null | awk -v o="$OUT" '$1==o{f=1} f&&/Enabled:/{print $2; exit}')"
-if [[ "$WANT" == "false" && "$ENABLED" == "yes" ]]; then
+# An output left disabled by the older version of this script: switch it back on first.
+if [[ "$ENABLED" != "yes" ]]; then
+  wlr-randr --output "$OUT" --on --transform "$MACBOARD_TRANSFORM"
+  sleep 5
+fi
+if command -v wlopm >/dev/null; then
+  POWER="$(wlopm 2>/dev/null | awk -v o="$OUT" '$1==o{print $2; exit}')"
+  if [[ "$WANT" == "false" && "$POWER" != "off" ]]; then wlopm --off "$OUT"; fi
+  if [[ "$WANT" == "true" && "$POWER" == "off" ]]; then wlopm --on "$OUT"; sleep 3; fi
+elif [[ "$WANT" == "false" ]]; then
   wlr-randr --output "$OUT" --off
-elif [[ "$WANT" == "true" ]]; then
-  if [[ "$ENABLED" != "yes" ]]; then
-    wlr-randr --output "$OUT" --on --transform "$MACBOARD_TRANSFORM"
-    sleep 5   # the monitor reconnects as it wakes, which can reset the rotation
-  fi
-  # Keep the rotation right: re-apply it whenever it has been reset.
+  exit 0
+fi
+# Keep the rotation right: re-apply it whenever it has been reset.
+if [[ "$WANT" == "true" ]]; then
   for _ in 1 2 3; do
     OUT="$(wlr-randr 2>/dev/null | awk '/^[A-Za-z]/{print $1; exit}')"
     CUR="$(wlr-randr 2>/dev/null | awk -v o="$OUT" '$1==o{f=1} f&&/Transform:/{print $2; exit}')"
@@ -114,6 +123,11 @@ elif [[ "$WANT" == "true" ]]; then
 fi
 EOF
 sudo chmod 755 /usr/local/bin/macboard-screen
+
+# kanshi: re-applies the rotation the moment a screen (re)connects.
+local T; T="$(source /etc/macboard.conf; echo "$MACBOARD_TRANSFORM")"
+mkdir -p "$HOME/.config/kanshi"
+printf '%s\n' '# macboard: keep every screen rotated (written by setup.sh)' 'profile {' "  output * enable transform $T" '}' > "$HOME/.config/kanshi/config"
 }
 
 # The kiosk: a bare labwc session that shows only the logo and the dashboard.
@@ -176,11 +190,14 @@ EOF
   sudo chmod 755 /usr/local/bin/macboard-kiosk
 
   hide_cursor
+  echo "    Screen power and rotation tools"
+  sudo apt-get install -y wlopm kanshi >/dev/null || echo "    (couldn't install wlopm/kanshi; using the fallback)"
   install_screen_check
 
   # Our session's whole startup list: turn the screen, logo background, dashboard.
   mkdir -p "$HOME/.config/labwc"
   printf '%s\n' '# macboard kiosk session (written by setup.sh)' \
+    'command -v kanshi >/dev/null && kanshi &' \
     '/usr/local/bin/macboard-rotate' \
     "swaybg -c '#0B0D12' -i $SHARE/wallpaper.png -m fit &" \
     '/usr/local/bin/macboard-kiosk &' > "$HOME/.config/labwc/autostart"

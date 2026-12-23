@@ -114,7 +114,7 @@ What the script sets up:
 
 - **Kiosk session:** logs straight into a bare labwc session (no Raspberry Pi desktop or menu bar). It rotates the screen first, shows the logo as the background (swaybg), and opens Chromium on a small local logo page that hands over to the dashboard once the network is up. Chromium restarts if it ever quits.
 - **No mouse pointer:** an invisible pointer theme (`~/.icons/macboard-hidden`, set in `~/.config/labwc/environment`). Delete that environment file and reboot to get the pointer back.
-- **Sleep schedule:** a timer asks `api/screen` every 2 minutes and turns the display off or on (wlr-randr).
+- **Sleep schedule:** a timer asks `api/screen` every 2 minutes and powers the display down or up with `wlopm`, which keeps the screen connected so it keeps its rotation. `kanshi` re-applies the rotation instantly if the monitor ever reconnects, and the check re-applies it too.
 - **Upkeep:** nightly reboot at 3:30 AM, system logs kept in memory, optional Tailscale (`--tailscale`, Tailscale SSH on, hostname `macboard`; disable key expiry for it in the Tailscale admin console).
 - **`--splash`:** macboard boot screen. Turns off the rainbow square, quiets the startup text and logos, installs a Plymouth theme showing the logo (pre-turned to match the screen rotation, `--splash-rotate` to override) and rebuilds the startup image. Undo lines are printed at the end.
 - **`--kiosk`:** redoes just the kiosk session (pointer, startup) without the boot logo rebuild.
